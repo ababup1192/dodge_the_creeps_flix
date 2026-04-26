@@ -264,7 +264,7 @@ mod Camera2D {
 mod RigidBody2D {
     pub def init(req: {name = String, pos = Vec2D.Vec2, children = List[SceneTree.Node]}): SceneTree.Node =
         SceneTree.rigidBody2D(req#name, req#pos,
-            {velocity = Vec2D.zero(), stuck = false, gravityScale = 1.0f32}, req#children)
+            {velocity = Vec2D.zero(), stuck = false, gravityScale = 1.0f32, rotation = 0.0f32}, req#children)
 
     pub def velocity(v: Vec2D.Vec2, node: SceneTree.Node): SceneTree.Node =
         let SceneTree.Node.MkNode(n, p, kind, ch) = node;
@@ -281,6 +281,14 @@ mod RigidBody2D {
                 SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Rigid({gravityScale = v | bd}), ch)
             case _ => node
         }
+
+    pub def rotation(v: Float32, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Rigid(bd) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Rigid({rotation = v | bd}), ch)
+            case _ => node
+        }
 }
 
 // ========================================================================
@@ -290,4 +298,67 @@ mod RigidBody2D {
 mod VisibleOnScreenNotifier2D {
     pub def init(req: {name = String, rect = Vec2D.Vec2}): SceneTree.Node =
         SceneTree.screenNotifier2D(req#name, {rect = req#rect})
+}
+
+// ========================================================================
+// Timer2D
+// ========================================================================
+
+mod Timer2D {
+    pub def init(req: {name = String, waitTime = Float32, oneShot = Bool}): SceneTree.Node =
+        SceneTree.timerNode(req#name, {
+            elapsed = 0.0f32, waitTime = req#waitTime,
+            running = false, oneShot = req#oneShot
+        })
+
+    pub def start(node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Timer(td) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Timer({elapsed = 0.0f32, running = true | td}), ch)
+            case _ => node
+        }
+
+    pub def stop(node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Timer(td) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Timer({elapsed = 0.0f32, running = false | td}), ch)
+            case _ => node
+        }
+}
+
+// ========================================================================
+// Marker2D
+// ========================================================================
+
+mod Marker2D {
+    pub def init(req: {name = String, pos = Vec2D.Vec2}): SceneTree.Node =
+        SceneTree.marker2D(req#name, req#pos)
+}
+
+// ========================================================================
+// Path2D
+// ========================================================================
+
+mod Path2D {
+    pub def init(req: {name = String, pos = Vec2D.Vec2, points = List[Vec2D.Vec2]}): SceneTree.Node =
+        SceneTree.path2D(req#name, req#pos, {points = req#points}, Nil)
+}
+
+// ========================================================================
+// PathFollow2D
+// ========================================================================
+
+mod PathFollow2D {
+    pub def init(req: {name = String}): SceneTree.Node =
+        SceneTree.pathFollow2D(req#name, {progressRatio = 0.0f32})
+
+    pub def progressRatio(v: Float32, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.PathFollow(pfd) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.PathFollow({progressRatio = v | pfd}), ch)
+            case _ => node
+        }
 }

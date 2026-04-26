@@ -17,7 +17,7 @@ mod SceneTree {
     }
 
     pub type alias KinematicBodyData = { velocity = Vec2D.Vec2 }
-    pub type alias RigidBodyData = { velocity = Vec2D.Vec2, stuck = Bool, gravityScale = Float32 }
+    pub type alias RigidBodyData = { velocity = Vec2D.Vec2, stuck = Bool, gravityScale = Float32, rotation = Float32 }
     pub type alias StaticBodyData = { isSolid = Bool, destroyed = Bool }
     pub type alias AreaData = { velocity = Vec2D.Vec2 }
     pub type alias CharacterBodyData = { targetPos = Vec2D.Vec2, moveSpeed = Float32 }
@@ -61,6 +61,14 @@ mod SceneTree {
 
     pub type alias ScreenNotifierData = { rect = Vec2D.Vec2 }
 
+    pub type alias TimerData = {
+        elapsed = Float32, waitTime = Float32, running = Bool, oneShot = Bool
+    }
+
+    pub type alias PathData = { points = List[Vec2D.Vec2] }
+
+    pub type alias PathFollowData = { progressRatio = Float32 }
+
     pub enum NodeKind {
         case Plain
         case Sprite(SpriteData)
@@ -74,6 +82,10 @@ mod SceneTree {
         case Camera(CameraData)
         case AnimatedSprite(AnimatedSpriteData)
         case ScreenNotifier(ScreenNotifierData)
+        case Timer(TimerData)
+        case Marker
+        case Path(PathData)
+        case PathFollow(PathFollowData)
     }
 
     pub enum Node {
@@ -148,6 +160,10 @@ mod SceneTree {
         def screenExited(nodeName: String): Unit
     }
 
+    pub eff OnTimeout {
+        def timeout(timerName: String): Unit
+    }
+
     type alias RigidBodyInfo = {
         name = String,
         node = Node,
@@ -195,6 +211,18 @@ mod SceneTree {
 
     pub def screenNotifier2D(name: String, data: ScreenNotifierData): Node =
         Node.MkNode(name, Vec2D.zero(), NodeKind.ScreenNotifier(data), Nil)
+
+    pub def timerNode(name: String, td: TimerData): Node =
+        Node.MkNode(name, Vec2D.zero(), NodeKind.Timer(td), Nil)
+
+    pub def marker2D(name: String, pos: Vec2D.Vec2): Node =
+        Node.MkNode(name, pos, NodeKind.Marker, Nil)
+
+    pub def path2D(name: String, pos: Vec2D.Vec2, pd: PathData, children: List[Node]): Node =
+        Node.MkNode(name, pos, NodeKind.Path(pd), children)
+
+    pub def pathFollow2D(name: String, pfd: PathFollowData): Node =
+        Node.MkNode(name, Vec2D.zero(), NodeKind.PathFollow(pfd), Nil)
 
     // ========================================================================
     // Basic Helpers
@@ -487,15 +515,20 @@ mod SceneTree {
     // Rendering: collectDrawables
     // ========================================================================
 
-    pub def collectDrawables(node: Node, parentPos: Vec2D.Vec2): List[(SpriteData, Vec2D.Vec2)] =
+    pub def collectDrawables(node: Node, parentPos: Vec2D.Vec2): List[(SpriteData, Vec2D.Vec2, Float32)] =
+        collectDrawablesHelper(node, parentPos, 0.0f32)
+
+    def collectDrawablesHelper(node: Node, parentPos: Vec2D.Vec2, parentRot: Float32): List[(SpriteData, Vec2D.Vec2, Float32)] =
         let Node.MkNode(_, pos, kind, children) = node;
         let globalPos = Vec2D.add(parentPos, pos);
         match kind {
             case NodeKind.Sprite(sd) =>
-                if (sd#visible) (sd, globalPos) :: Nil else Nil
+                if (sd#visible) (sd, globalPos, parentRot) :: Nil else Nil
             case NodeKind.Fixed(bd) =>
                 if (bd#destroyed) Nil
-                else List.flatMap(child -> collectDrawables(child, globalPos), children)
+                else List.flatMap(child -> collectDrawablesHelper(child, globalPos, parentRot), children)
+            case NodeKind.Rigid(bd) =>
+                List.flatMap(child -> collectDrawablesHelper(child, globalPos, bd#rotation), children)
             case NodeKind.AnimatedSprite(asd) =>
                 if (asd#visible) {
                     match Map.get(asd#currentAnimation, asd#animations) {
@@ -512,7 +545,7 @@ mod SceneTree {
                                 uvOffset = {x = ox, y = oy},
                                 uvScale = {x = sx, y = sy}
                             };
-                            (sd, globalPos) :: Nil
+                            (sd, globalPos, parentRot) :: Nil
                         case None => Nil
                     }
                 } else Nil
@@ -520,8 +553,11 @@ mod SceneTree {
             case NodeKind.Raycast(_) => Nil
             case NodeKind.Camera(_) => Nil
             case NodeKind.ScreenNotifier(_) => Nil
+            case NodeKind.Timer(_) => Nil
+            case NodeKind.Marker => Nil
+            case NodeKind.PathFollow(_) => Nil
             case _ =>
-                List.flatMap(child -> collectDrawables(child, globalPos), children)
+                List.flatMap(child -> collectDrawablesHelper(child, globalPos, parentRot), children)
         }
 
     // ========================================================================
@@ -627,6 +663,11 @@ mod SceneTree {
             case NodeKind.ScreenNotifier(_) => Nil
             case NodeKind.Character(_) =>
                 List.flatMap(child -> collectBodiesWithGroup(child, globalPos, group), children)
+            case NodeKind.Timer(_) => Nil
+            case NodeKind.Marker => Nil
+            case NodeKind.Path(_) =>
+                List.flatMap(child -> collectBodiesWithGroup(child, globalPos, group), children)
+            case NodeKind.PathFollow(_) => Nil
         }
 
     // ========================================================================
@@ -845,9 +886,11 @@ mod SceneTree {
         let rigidEvents = detectCollisionsFromBodies(rigids, bodies);
         let overlapEvents = detectKinematicAreaOverlapsFromBodies(bodies);
         let areaAreaEvents = detectAreaAreaOverlapsFromBodies(bodies);
+        let rigidAreaEvents = detectRigidAreaOverlaps(movedRoot);
         List.forEach(fireCollisionSignal, rigidEvents);
         List.forEach(fireOverlapSignal, overlapEvents);
         List.forEach(fireOverlapSignal, areaAreaEvents);
+        List.forEach(fireOverlapSignal, rigidAreaEvents);
         let resolveEvents = List.filter(shouldResolve, rigidEvents);
         resolveDetectedCollisions(movedRoot, resolveEvents)
 
@@ -982,10 +1025,11 @@ mod SceneTree {
     // VisibleOnScreenNotifier2D: screen exit detection
     // ========================================================================
 
-    pub def processScreenNotifiers(screenSize: Vec2D.Vec2, root: Node): Unit \ OnScreenExited =
-        processScreenNotifiersHelper(screenSize, root, Vec2D.zero())
+    pub def processScreenNotifiers(screenSize: Vec2D.Vec2, root: Node): Node \ OnScreenExited =
+        processScreenNotifiersHelper(screenSize, root, Vec2D.zero(), nodeName(root));
+        root
 
-    def processScreenNotifiersHelper(screenSize: Vec2D.Vec2, node: Node, parentPos: Vec2D.Vec2): Unit \ OnScreenExited =
+    def processScreenNotifiersHelper(screenSize: Vec2D.Vec2, node: Node, parentPos: Vec2D.Vec2, parentName: String): Unit \ OnScreenExited =
         let Node.MkNode(name, pos, kind, children) = node;
         let globalPos = Vec2D.add(parentPos, pos);
         match kind {
@@ -996,10 +1040,10 @@ mod SceneTree {
                 let minY = globalPos#y - halfRect#y;
                 let maxY = globalPos#y + halfRect#y;
                 if (maxX < 0.0f32 or minX > screenSize#x or maxY < 0.0f32 or minY > screenSize#y)
-                    OnScreenExited.screenExited(name)
+                    OnScreenExited.screenExited(parentName)
                 else ()
             case _ =>
-                List.forEach(child -> processScreenNotifiersHelper(screenSize, child, globalPos), children)
+                List.forEach(child -> processScreenNotifiersHelper(screenSize, child, globalPos, name), children)
         }
 
     def physicsStepNode(node: Node, dt: Float32, config: PhysicsConfig): Node =
@@ -1056,4 +1100,130 @@ mod SceneTree {
                 Node.MkNode(name, pos, kind, List.map(child -> stepCharacterBodies(dt, child), children))
             case _ => root
         }
+
+    // ========================================================================
+    // Timer: step, start, stop
+    // ========================================================================
+
+    pub def stepTimers(dt: Float32, root: Node): Node \ OnTimeout =
+        let Node.MkNode(name, pos, kind, children) = root;
+        match kind {
+            case NodeKind.Timer(td) =>
+                if (td#running) {
+                    let newElapsed = td#elapsed + dt;
+                    if (newElapsed >= td#waitTime) {
+                        OnTimeout.timeout(name);
+                        let remainder = newElapsed - td#waitTime;
+                        if (td#oneShot) {
+                            Node.MkNode(name, pos, NodeKind.Timer({elapsed = 0.0f32, running = false | td}), children)
+                        } else {
+                            Node.MkNode(name, pos, NodeKind.Timer({elapsed = remainder | td}), children)
+                        }
+                    } else {
+                        Node.MkNode(name, pos, NodeKind.Timer({elapsed = newElapsed | td}), children)
+                    }
+                } else root
+            case _ =>
+                Node.MkNode(name, pos, kind, List.map(child -> stepTimers(dt, child), children))
+        }
+
+    pub def startTimer(timerName: String, root: Node): Node =
+        mapNode(timerName, node -> match nodeKind(node) {
+            case NodeKind.Timer(td) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Timer({elapsed = 0.0f32, running = true | td}), ch)
+            case _ => node
+        }, root)
+
+    pub def stopTimer(timerName: String, root: Node): Node =
+        mapNode(timerName, node -> match nodeKind(node) {
+            case NodeKind.Timer(td) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Timer({elapsed = 0.0f32, running = false | td}), ch)
+            case _ => node
+        }, root)
+
+    pub def isTimerRunning(timerName: String, root: Node): Bool =
+        match findNode(timerName, root) {
+            case Some(node) => match nodeKind(node) {
+                case NodeKind.Timer(td) => td#running
+                case _ => false
+            }
+            case None => false
+        }
+
+    // ========================================================================
+    // Path2D: sample position and normal along closed path
+    // ========================================================================
+
+    pub def pathSample(t: Float32, pd: PathData): (Vec2D.Vec2, Vec2D.Vec2) =
+        let pts = pd#points;
+        let n = List.length(pts);
+        if (n < 2) (Vec2D.zero(), Vec2D.zero())
+        else {
+            let tc = t - Vec2D.floor32(t);
+            let totalSegs = Int32.toFloat32(n);
+            let scaledT = tc * totalSegs;
+            let segIdxF = Float32.min(Int32.toFloat32(n - 1), Vec2D.floor32(scaledT));
+            let segFrac = scaledT - segIdxF;
+            let i = Vec2D.floatToInt32(segIdxF);
+            let iClamped = Int32.max(0, Int32.min(n - 1, i));
+            let j = Int32.remainder(iClamped + 1, n);
+            let pi = List.nth(iClamped, pts) |> Option.getWithDefault(Vec2D.zero());
+            let pj = List.nth(j, pts) |> Option.getWithDefault(Vec2D.zero());
+            let position = Vec2D.lerp(pi, pj, segFrac);
+            let tangent = Vec2D.sub(pj, pi);
+            let normal = Vec2D.normalized({x = -1.0f32 * tangent#y, y = tangent#x});
+            (position, normal)
+        }
+
+    // ========================================================================
+    // Rigid-Area overlap detection (Mob RigidBody vs Player Area2D)
+    // ========================================================================
+
+    def collectRigidBodyInfos(node: Node, parentPos: Vec2D.Vec2, group: String): List[BodyInfo] =
+        let Node.MkNode(name, pos, kind, children) = node;
+        let globalPos = Vec2D.add(parentPos, pos);
+        match kind {
+            case NodeKind.Rigid(_) =>
+                let shapes = extractShapes(name, globalPos, false, kind, group, children);
+                let childBodies = List.flatMap(child -> collectRigidBodyInfos(child, globalPos, group), children);
+                List.append(shapes, childBodies)
+            case NodeKind.Plain =>
+                List.flatMap(child -> collectRigidBodyInfos(child, globalPos, name), children)
+            case _ =>
+                List.flatMap(child -> collectRigidBodyInfos(child, globalPos, group), children)
+        }
+
+    def collectAreaBodyInfos(node: Node, parentPos: Vec2D.Vec2, group: String): List[BodyInfo] =
+        let Node.MkNode(name, pos, kind, children) = node;
+        let globalPos = Vec2D.add(parentPos, pos);
+        match kind {
+            case NodeKind.Area(_) =>
+                collectBodyShapes(name, globalPos, false, kind, group, children)
+            case NodeKind.Plain =>
+                List.flatMap(child -> collectAreaBodyInfos(child, globalPos, name), children)
+            case _ =>
+                List.flatMap(child -> collectAreaBodyInfos(child, globalPos, group), children)
+        }
+
+    pub def detectRigidAreaOverlaps(root: Node): List[OverlapEvent] =
+        let rigidInfos = collectRigidBodyInfos(root, Vec2D.zero(), "");
+        let areaInfos = collectAreaBodyInfos(root, Vec2D.zero(), "");
+        List.flatMap(rb ->
+            List.filterMap(ab ->
+                if (checkShapeOverlap(rb#position, rb#shape, ab#position, ab#shape))
+                    Some({
+                        kinematicName = ab#name,
+                        kinematicPos = ab#position,
+                        kinematicSize = shapeSize(ab#shape),
+                        targetName = rb#name,
+                        targetKind = rb#kind,
+                        targetGroup = rb#group,
+                        targetPosition = rb#position,
+                        targetSize = shapeSize(rb#shape)
+                    })
+                else None
+            , areaInfos)
+        , rigidInfos)
 }

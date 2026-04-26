@@ -21,8 +21,11 @@ mod Vec2D {
     def atan232(y: Float32, x: Float32): Float32 =
         Float64.truncateToFloat32(unchecked_cast(Math.atan2(Float32.toFloat64(y), Float32.toFloat64(x)) as _ \ {}))
 
-    def floor32(v: Float32): Float32 =
+    pub def floor32(v: Float32): Float32 =
         Float64.truncateToFloat32(Math.floor(Float32.toFloat64(v)))
+
+    pub def floatToInt32(v: Float32): Int32 =
+        Int64.truncateToInt32(unchecked_cast(Math.round(Float32.toFloat64(v)) as _ \ {}))
 
     def ceil32(v: Float32): Float32 =
         Float64.truncateToFloat32(Math.ceil(Float32.toFloat64(v)))

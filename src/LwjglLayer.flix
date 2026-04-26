@@ -185,14 +185,20 @@ mod LwjglLayer {
         let loc = GL20.glGetUniformLocation(shader, "projection");
         GL20.glUniformMatrix4fv(loc, false, proj)
 
-    def drawSprite(shader: Int32, texture: Int32, vao: Int32, pos: Vec2D.Vec2, size: Vec2D.Vec2, color: Game.Vec3, uvOff: Vec2D.Vec2, uvSc: Vec2D.Vec2): Unit \ IO =
+    def drawSprite(shader: Int32, texture: Int32, vao: Int32, pos: Vec2D.Vec2, size: Vec2D.Vec2, color: Game.Vec3, uvOff: Vec2D.Vec2, uvSc: Vec2D.Vec2, rot: Float32): Unit \ IO =
         GL20.glUseProgram(shader);
 
+        let c = Vec2D.cos32(rot);
+        let s = Vec2D.sin32(rot);
+        let sx = size#x;
+        let sy = size#y;
+        let tx = pos#x + sx / 2.0f32 - c * sx / 2.0f32 + s * sy / 2.0f32;
+        let ty = pos#y + sy / 2.0f32 - s * sx / 2.0f32 - c * sy / 2.0f32;
         let model = Array#{
-            size#x, 0.0f32, 0.0f32, 0.0f32,
-            0.0f32, size#y, 0.0f32, 0.0f32,
+            c * sx, s * sx, 0.0f32, 0.0f32,
+            -1.0f32 * s * sy, c * sy, 0.0f32, 0.0f32,
             0.0f32, 0.0f32, 1.0f32, 0.0f32,
-            pos#x, pos#y, 0.0f32, 1.0f32
+            tx, ty, 0.0f32, 1.0f32
         } @ Static;
 
         let modelLoc = GL20.glGetUniformLocation(shader, "model");
@@ -232,9 +238,9 @@ mod LwjglLayer {
         };
 
         let drawables = SceneTree.collectDrawables(scene, Vec2D.zero());
-        List.forEach(match (spriteData, globalPos) -> {
+        List.forEach(match (spriteData, globalPos, rot) -> {
             match Map.get(spriteData#texture, registry) {
-                case Some(texId) => drawSprite(shader, texId, vao, globalPos, spriteData#size, spriteData#color, spriteData#uvOffset, spriteData#uvScale)
+                case Some(texId) => drawSprite(shader, texId, vao, globalPos, spriteData#size, spriteData#color, spriteData#uvOffset, spriteData#uvScale, rot)
                 case None => ()
             }
         }, drawables)

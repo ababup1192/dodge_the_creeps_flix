@@ -1,8 +1,9 @@
 // Tests for MobScene — mob construction, animation, identification
 
 def buildMobWithFixedRandom(name: String, pos: Vec2D.Vec2, vel: Vec2D.Vec2, fixedInt: Int64): SceneTree.Node =
+    let direction = Vec2D.angle(vel);
     run {
-        MobScene.buildMob(name, pos, vel)
+        MobScene.buildMob(name, pos, vel, direction)
     } with handler Math.Random {
         def randomFloat64(k) = k(0.0)
         def randomInt64(k) = k(fixedInt)
@@ -21,7 +22,7 @@ def testBuildMobStructure(): Unit \ Assert =
         case _ => false
     };
     Assert.assertTrue(isRigid);
-    // 3 children: AnimatedSprite2D, CollisionShape2D, ScreenNotifier
+    // 3 children: AnimatedSprite2D, CollisionShape2D, ScreenNotifier (unique name)
     Assert.assertEq(expected = 3, List.length(SceneTree.nodeChildren(mob)))
 
 @Test

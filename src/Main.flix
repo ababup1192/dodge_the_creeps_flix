@@ -2,5 +2,8 @@
 
 def main(): Unit \ IO =
     println("Dodge the Creeps");
-    discard run { Game.startGame() } with LwjglLayer.withLwjgl;
+    discard run { 
+        Game.startGame() 
+    } with LwjglLayer.withLwjgl 
+      with Math.Random.runWithIO;
     println("Game ended.")

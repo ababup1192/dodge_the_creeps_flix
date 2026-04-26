@@ -5,7 +5,10 @@ mod Game {
     pub type alias Vec3 = {r = Float32, g = Float32, b = Float32}
 
     pub type alias GameState = {
-        scene = SceneTree.Node
+        scene      = SceneTree.Node,
+        score      = Int32,
+        mobCounter = Int32,
+        gameOver   = Bool
     }
 
     pub type alias TextureRegistry = Map[String, Int32]
@@ -58,18 +61,20 @@ mod Game {
     // ========================================================================
 
     pub def initGame(_playerRow: Int32, _playerCol: Int32): GameState =
-        {scene = MainScene.buildInitialScene()}
+        let scene = MainScene.buildInitialScene();
+        let state: GameState = {scene = scene, score = 0, mobCounter = 0, gameOver = false};
+        MainScene.newGame(state)
 
     // ========================================================================
     // Game Loop
     // ========================================================================
 
-    pub def startGame(): GameState \ Game =
+    pub def startGame(): GameState \ {Game, Math.Random} =
         let state = Game.getInitialState();
         runLoop(state)
 
     @Tailrec
-    def runLoop(state: GameState): GameState \ Game =
+    def runLoop(state: GameState): GameState \ {Game, Math.Random} =
         if (Game.shouldClose()) state
         else {
             let newState = updateGame(state);
@@ -81,11 +86,14 @@ mod Game {
     // Game Logic — per-frame update
     // ========================================================================
 
-    pub def updateGame(state: GameState): GameState \ Game =
+    pub def updateGame(state: GameState): GameState \ {Game, Math.Random} =
         let dt = Game.getDeltaTime();
-        {scene = state#scene
-            |> processInput
-            |> MainScene.stepPhysics(dt)}
+        if (state#gameOver) {
+            state
+        } else {
+            let sceneWithInput = state#scene |> processInput;
+            MainScene.stepFrame(dt, {scene = sceneWithInput | state})
+        }
 
     // ========================================================================
     // Input Processing

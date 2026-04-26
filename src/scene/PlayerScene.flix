@@ -54,6 +54,17 @@ mod PlayerScene {
     // Player Node Building
     // ========================================================================
 
+    pub def startPlayer(pos: Vec2D.Vec2, scene: SceneTree.Node): SceneTree.Node =
+        scene
+            |> SceneTree.setNodePosition(playerName(), pos)
+            |> player(Area2D.velocity(Vec2D.zero()))
+            |> sprite(s -> s |> AnimatedSprite2D.animation("walk") |> AnimatedSprite2D.playing(true))
+            |> SceneTree.updateChildAnimatedSprite(playerName(), asd -> {visible = true | asd})
+
+    pub def hidePlayer(scene: SceneTree.Node): SceneTree.Node =
+        scene
+            |> SceneTree.updateChildAnimatedSprite(playerName(), asd -> {visible = false | asd})
+
     pub def buildPlayer(startPos: Vec2D.Vec2): SceneTree.Node =
         let playerSprite = AnimatedSprite2D.init({
                 name = "PlayerSprite", pos = Vec2D.zero(),

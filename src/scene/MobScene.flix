@@ -29,7 +29,7 @@ mod MobScene {
     // ========================================================================
 
     pub def buildMob(name: String, spawnPos: Vec2D.Vec2,
-                     velocity: Vec2D.Vec2): SceneTree.Node \ Math.Random =
+                     velocity: Vec2D.Vec2, direction: Float32): SceneTree.Node \ Math.Random =
         let animation = pickAnimation();
         let mobSprite = AnimatedSprite2D.init({
                 name = "MobSprite", pos = Vec2D.zero(),
@@ -51,4 +51,5 @@ mod MobScene {
         })
             |> RigidBody2D.velocity(velocity)
             |> RigidBody2D.gravityScale(0.0f32)
+            |> RigidBody2D.rotation(direction)
 }
