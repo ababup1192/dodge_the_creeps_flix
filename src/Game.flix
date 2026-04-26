@@ -45,6 +45,12 @@ mod Game {
         ("playerGrey_walk2", "textures/playerGrey_walk2.png", true) ::
         ("playerGrey_up1", "textures/playerGrey_up1.png", true) ::
         ("playerGrey_up2", "textures/playerGrey_up2.png", true) ::
+        ("enemyFlyingAlt_1", "textures/enemyFlyingAlt_1.png", true) ::
+        ("enemyFlyingAlt_2", "textures/enemyFlyingAlt_2.png", true) ::
+        ("enemySwimming_1", "textures/enemySwimming_1.png", true) ::
+        ("enemySwimming_2", "textures/enemySwimming_2.png", true) ::
+        ("enemyWalking_1", "textures/enemyWalking_1.png", true) ::
+        ("enemyWalking_2", "textures/enemyWalking_2.png", true) ::
         Nil
 
     // ========================================================================
@@ -85,16 +91,22 @@ mod Game {
     // Input Processing
     // ========================================================================
 
-    def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
-        let dirVel = List.foldLeft((acc, entry) -> {
+    def readInputDirection(): Vec2D.Vec2 \ Game =
+        let w = Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp());
+        let s = Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown());
+        let a = Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft());
+        let d = Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight());
+        List.foldLeft((acc, entry) -> {
             let (pressed, direction) = entry;
             if (pressed) Vec2D.add(acc, SceneTree.directionToVec(direction)) else acc
         }, Vec2D.zero(),
-            (Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp()),    SceneTree.Direction.Up)    ::
-            (Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown()),  SceneTree.Direction.Down)  ::
-            (Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft()),  SceneTree.Direction.Left)  ::
-            (Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight()), SceneTree.Direction.Right)  :: Nil);
+            (w, SceneTree.Direction.Up)    ::
+            (s, SceneTree.Direction.Down)  ::
+            (a, SceneTree.Direction.Left)  ::
+            (d, SceneTree.Direction.Right) :: Nil)
 
+    def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
+        let dirVel = readInputDirection();
         PlayerScene.movePlayer(dirVel, scene)
 
 }

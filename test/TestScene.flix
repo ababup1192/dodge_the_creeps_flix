@@ -279,7 +279,7 @@ def testPhysicsStepRigidBodyStuck(): Unit \ Assert =
         collisionShape2D("PaddleCollider", SceneTree.CollisionShapeData.RectShape({x = 100.0f32, y = 20.0f32})) :: Nil
     );
     let ball = rigidBody2D("Ball", mkPos(0.0f32, 0.0f32),
-        {velocity = {x = 100.0f32, y = -350.0f32}, stuck = true},
+        {velocity = {x = 100.0f32, y = -350.0f32}, stuck = true, gravityScale = 1.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), paddle :: ball :: Nil);
@@ -316,7 +316,7 @@ def testUpdateKinematicBody(): Unit \ Assert =
 @Test
 def testUpdateRigidBody(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(50.0f32, 50.0f32),
-        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = true},
+        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = true, gravityScale = 1.0f32},
         Nil
     );
     let root = node2D("Root", Vec2D.zero(), ball :: Nil);
@@ -361,7 +361,7 @@ def testSetNodePosition(): Unit \ Assert =
 @Test
 def testRigidBodyData(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(50.0f32, 50.0f32),
-        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = true},
+        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = true, gravityScale = 1.0f32},
         Nil
     );
     let result = SceneTree.rigidBodyData(ball);
@@ -426,7 +426,7 @@ def testFindCircleShapeNone(): Unit \ Assert =
 @Test
 def testDetectCollisionsBallHitsBrick(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false},
+        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(100.0f32, 100.0f32),
@@ -442,7 +442,7 @@ def testDetectCollisionsBallHitsBrick(): Unit \ Assert =
 @Test
 def testDetectCollisionsNoHit(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(0.0f32, 0.0f32),
-        {velocity = {x = 100.0f32, y = 100.0f32}, stuck = false},
+        {velocity = {x = 100.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(200.0f32, 200.0f32),
@@ -456,7 +456,7 @@ def testDetectCollisionsNoHit(): Unit \ Assert =
 @Test
 def testDetectCollisionsStuckBallIgnored(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = true},
+        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = true, gravityScale = 1.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(100.0f32, 100.0f32),
@@ -470,7 +470,7 @@ def testDetectCollisionsStuckBallIgnored(): Unit \ Assert =
 @Test
 def testDetectCollisionsAreaContainsNode(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false},
+        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(100.0f32, 100.0f32),
@@ -608,7 +608,7 @@ def testKinematicBodyAlwaysSolid(): Unit \ Assert =
 @Test
 def testRigidBodyReflectsOffLeftWall(): Unit \ Assert =
     let body = rigidBody2D("Projectile", mkPos(5.0f32, 300.0f32),
-        {velocity = {x = -200.0f32, y = 0.0f32}, stuck = false},
+        {velocity = {x = -200.0f32, y = 0.0f32}, stuck = false, gravityScale = 1.0f32},
         collisionShape2D("Collider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
@@ -632,7 +632,7 @@ def testRigidBodyReflectsOffLeftWall(): Unit \ Assert =
 @Test
 def testRigidBodyNotInCollectBodies(): Unit \ Assert =
     let body = rigidBody2D("Projectile", mkPos(100.0f32, 100.0f32),
-        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = false},
+        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = false, gravityScale = 1.0f32},
         collisionShape2D("Collider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
@@ -708,7 +708,7 @@ def testArea2DCollectedAsBodyNotSolid(): Unit \ Assert =
 @Test
 def testArea2DCollisionEventHasAreaKind(): Unit \ Assert =
     let projectile = rigidBody2D("Projectile", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false},
+        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32},
         collisionShape2D("ProjCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let sensor = area2D("Sensor", mkPos(100.0f32, 100.0f32),
@@ -837,3 +837,113 @@ def testNamedAnimationCollectDrawablesTexture(): Unit \ Assert =
     let drawables = SceneTree.collectDrawables(root, Vec2D.zero());
     let tex = List.head(drawables) |> Option.map(match (sd, _) -> sd#texture);
     Assert.assertEq(expected = Some("w1"), tex)
+
+// ========================================================================
+// RigidBody2D gravityScale = 0 — linear movement (no wall bounce)
+// ========================================================================
+
+@Test
+def testRigidBodyGravityScaleZeroLinearMove(): Unit \ Assert =
+    let body = rigidBody2D("Mob", mkPos(100.0f32, 200.0f32),
+        {velocity = {x = 300.0f32, y = -150.0f32}, stuck = false, gravityScale = 0.0f32},
+        collisionShape2D("C", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
+    );
+    let root = node2D("Root", Vec2D.zero(), body :: Nil);
+    let config = {screenSize = {x = 480.0f32, y = 720.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 0.0f32};
+    let newRoot = run {
+        SceneTree.stepAndCollide(root, 1.0f32, config)
+    } with handler SceneTree.OnCollision {
+        def bodyEntered(_, _, _, k) = k(())
+        def areaEntered(_, _, _, k) = k(())
+    };
+    let pos = SceneTree.globalPosition("Mob", newRoot) |> Option.getWithDefault(Vec2D.zero());
+    Assert.assertEq(expected = 400.0f32, pos#x);
+    Assert.assertEq(expected = 50.0f32, pos#y)
+
+@Test
+def testRigidBodyGravityScaleZeroNoBounce(): Unit \ Assert =
+    // Moves past left edge without bouncing
+    let body = rigidBody2D("Mob", mkPos(10.0f32, 200.0f32),
+        {velocity = {x = -200.0f32, y = 0.0f32}, stuck = false, gravityScale = 0.0f32},
+        collisionShape2D("C", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
+    );
+    let root = node2D("Root", Vec2D.zero(), body :: Nil);
+    let config = {screenSize = {x = 480.0f32, y = 720.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 0.0f32};
+    let newRoot = run {
+        SceneTree.stepAndCollide(root, 1.0f32, config)
+    } with handler SceneTree.OnCollision {
+        def bodyEntered(_, _, _, k) = k(())
+        def areaEntered(_, _, _, k) = k(())
+    };
+    let pos = SceneTree.globalPosition("Mob", newRoot) |> Option.getWithDefault(Vec2D.zero());
+    // Should be -190 (no clamping, no bounce)
+    Assert.assertTrue(pos#x < 0.0f32)
+
+// ========================================================================
+// addChild / filterChildren
+// ========================================================================
+
+@Test
+def testAddChild(): Unit \ Assert =
+    let root = node2D("Root", Vec2D.zero(),
+        sprite2D("A", Vec2D.zero(), mkSpriteData("a")) :: Nil
+    );
+    let newChild = sprite2D("B", Vec2D.zero(), mkSpriteData("b"));
+    let updated = SceneTree.addChild("Root", newChild, root);
+    let names = SceneTree.nodeChildren(updated) |> List.map(SceneTree.nodeName);
+    Assert.assertEq(expected = "A" :: "B" :: Nil, names)
+
+@Test
+def testFilterChildren(): Unit \ Assert =
+    let root = node2D("Root", Vec2D.zero(),
+        sprite2D("Keep", Vec2D.zero(), mkSpriteData("a")) ::
+        sprite2D("Remove", Vec2D.zero(), mkSpriteData("b")) ::
+        Nil
+    );
+    let updated = SceneTree.filterChildren("Root",
+        child -> SceneTree.nodeName(child) != "Remove", root);
+    let names = SceneTree.nodeChildren(updated) |> List.map(SceneTree.nodeName);
+    Assert.assertEq(expected = "Keep" :: Nil, names)
+
+// ========================================================================
+// processScreenNotifiers + OnScreenExited
+// ========================================================================
+
+@Test
+def testScreenNotifierInsideScreen(): Unit \ Assert =
+    let notifier = SceneTree.screenNotifier2D("Notifier", {rect = {x = 50.0f32, y = 50.0f32}});
+    let root = node2D("Root", mkPos(240.0f32, 360.0f32), notifier :: Nil);
+    let screenSize = {x = 480.0f32, y = 720.0f32};
+    let fired = run {
+        SceneTree.processScreenNotifiers(screenSize, root);
+        false
+    } with handler SceneTree.OnScreenExited {
+        def screenExited(_name, _k) = true
+    };
+    Assert.assertFalse(fired)
+
+@Test
+def testScreenNotifierOutsideScreen(): Unit \ Assert =
+    let notifier = SceneTree.screenNotifier2D("Notifier", {rect = {x = 50.0f32, y = 50.0f32}});
+    let root = node2D("Root", mkPos(-100.0f32, 360.0f32), notifier :: Nil);
+    let screenSize = {x = 480.0f32, y = 720.0f32};
+    let fired = run {
+        SceneTree.processScreenNotifiers(screenSize, root);
+        false
+    } with handler SceneTree.OnScreenExited {
+        def screenExited(_name, _k) = true
+    };
+    Assert.assertTrue(fired)
+
+@Test
+def testScreenNotifierReportsNodeName(): Unit \ Assert =
+    let notifier = SceneTree.screenNotifier2D("MyNotifier", {rect = {x = 50.0f32, y = 50.0f32}});
+    let root = node2D("Root", mkPos(-100.0f32, 360.0f32), notifier :: Nil);
+    let screenSize = {x = 480.0f32, y = 720.0f32};
+    let exitedName = run {
+        SceneTree.processScreenNotifiers(screenSize, root);
+        "none"
+    } with handler SceneTree.OnScreenExited {
+        def screenExited(name, _k) = name
+    };
+    Assert.assertEq(expected = "MyNotifier", exitedName)

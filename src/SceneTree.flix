@@ -17,7 +17,7 @@ mod SceneTree {
     }
 
     pub type alias KinematicBodyData = { velocity = Vec2D.Vec2 }
-    pub type alias RigidBodyData = { velocity = Vec2D.Vec2, stuck = Bool }
+    pub type alias RigidBodyData = { velocity = Vec2D.Vec2, stuck = Bool, gravityScale = Float32 }
     pub type alias StaticBodyData = { isSolid = Bool, destroyed = Bool }
     pub type alias AreaData = { velocity = Vec2D.Vec2 }
     pub type alias CharacterBodyData = { targetPos = Vec2D.Vec2, moveSpeed = Float32 }
@@ -59,6 +59,8 @@ mod SceneTree {
         enabled = Bool
     }
 
+    pub type alias ScreenNotifierData = { rect = Vec2D.Vec2 }
+
     pub enum NodeKind {
         case Plain
         case Sprite(SpriteData)
@@ -71,6 +73,7 @@ mod SceneTree {
         case Character(CharacterBodyData)
         case Camera(CameraData)
         case AnimatedSprite(AnimatedSpriteData)
+        case ScreenNotifier(ScreenNotifierData)
     }
 
     pub enum Node {
@@ -141,6 +144,10 @@ mod SceneTree {
         def rayHit(raycastName: String, hit: Option[RaycastHit]): Unit
     }
 
+    pub eff OnScreenExited {
+        def screenExited(nodeName: String): Unit
+    }
+
     type alias RigidBodyInfo = {
         name = String,
         node = Node,
@@ -186,6 +193,9 @@ mod SceneTree {
     pub def animatedSprite2D(name: String, pos: Vec2D.Vec2, asd: AnimatedSpriteData): Node =
         Node.MkNode(name, pos, NodeKind.AnimatedSprite(asd), Nil)
 
+    pub def screenNotifier2D(name: String, data: ScreenNotifierData): Node =
+        Node.MkNode(name, Vec2D.zero(), NodeKind.ScreenNotifier(data), Nil)
+
     // ========================================================================
     // Basic Helpers
     // ========================================================================
@@ -222,6 +232,15 @@ mod SceneTree {
         mapNode(parentName, node -> {
             let Node.MkNode(n, p, k, children) = node;
             Node.MkNode(n, p, k, List.filter(child -> nodeName(child) != childName, children))
+        }, root)
+
+    pub def addChild(parentName: String, child: Node, root: Node): Node =
+        mapNode(parentName, node -> appendChildren(node, child :: Nil), root)
+
+    pub def filterChildren(parentName: String, f: Node -> Bool, root: Node): Node =
+        mapNode(parentName, node -> {
+            let Node.MkNode(n, p, k, children) = node;
+            Node.MkNode(n, p, k, List.filter(f, children))
         }, root)
 
     def mapChildren(f: Node -> Node, node: Node): Node =
@@ -500,6 +519,7 @@ mod SceneTree {
             case NodeKind.Shape(_) => Nil
             case NodeKind.Raycast(_) => Nil
             case NodeKind.Camera(_) => Nil
+            case NodeKind.ScreenNotifier(_) => Nil
             case _ =>
                 List.flatMap(child -> collectDrawables(child, globalPos), children)
         }
@@ -604,6 +624,7 @@ mod SceneTree {
             case NodeKind.Shape(_) => Nil
             case NodeKind.Raycast(_) => Nil
             case NodeKind.Camera(_) => Nil
+            case NodeKind.ScreenNotifier(_) => Nil
             case NodeKind.Character(_) =>
                 List.flatMap(child -> collectBodiesWithGroup(child, globalPos, group), children)
         }
@@ -957,6 +978,30 @@ mod SceneTree {
             } else ()
         , raycasts)
 
+    // ========================================================================
+    // VisibleOnScreenNotifier2D: screen exit detection
+    // ========================================================================
+
+    pub def processScreenNotifiers(screenSize: Vec2D.Vec2, root: Node): Unit \ OnScreenExited =
+        processScreenNotifiersHelper(screenSize, root, Vec2D.zero())
+
+    def processScreenNotifiersHelper(screenSize: Vec2D.Vec2, node: Node, parentPos: Vec2D.Vec2): Unit \ OnScreenExited =
+        let Node.MkNode(name, pos, kind, children) = node;
+        let globalPos = Vec2D.add(parentPos, pos);
+        match kind {
+            case NodeKind.ScreenNotifier(data) =>
+                let halfRect = Vec2D.div(data#rect, 2.0f32);
+                let minX = globalPos#x - halfRect#x;
+                let maxX = globalPos#x + halfRect#x;
+                let minY = globalPos#y - halfRect#y;
+                let maxY = globalPos#y + halfRect#y;
+                if (maxX < 0.0f32 or minX > screenSize#x or maxY < 0.0f32 or minY > screenSize#y)
+                    OnScreenExited.screenExited(name)
+                else ()
+            case _ =>
+                List.forEach(child -> processScreenNotifiersHelper(screenSize, child, globalPos), children)
+        }
+
     def physicsStepNode(node: Node, dt: Float32, config: PhysicsConfig): Node =
         let Node.MkNode(name, pos, kind, children) = node;
         match kind {
@@ -970,6 +1015,10 @@ mod SceneTree {
                     let bx = config#anchorPos#x + config#anchorWidth / 2.0f32 - ballRadius;
                     let by = config#anchorPos#y - ballRadius * 2.0f32;
                     Node.MkNode(name, {x = bx, y = by}, kind, children)
+                } else if (bodyData#gravityScale == 0.0f32) {
+                    let newX = pos#x + bodyData#velocity#x * dt;
+                    let newY = pos#y + bodyData#velocity#y * dt;
+                    Node.MkNode(name, {x = newX, y = newY}, kind, children)
                 } else {
                     let ballSize = findCircleShape(children) |> Option.map(r -> r * 2.0f32) |> Option.getWithDefault(25.0f32);
                     let newX = pos#x + bodyData#velocity#x * dt;

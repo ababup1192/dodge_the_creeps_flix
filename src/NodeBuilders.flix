@@ -256,3 +256,38 @@ mod Camera2D {
             case _ => node
         }
 }
+
+// ========================================================================
+// RigidBody2D
+// ========================================================================
+
+mod RigidBody2D {
+    pub def init(req: {name = String, pos = Vec2D.Vec2, children = List[SceneTree.Node]}): SceneTree.Node =
+        SceneTree.rigidBody2D(req#name, req#pos,
+            {velocity = Vec2D.zero(), stuck = false, gravityScale = 1.0f32}, req#children)
+
+    pub def velocity(v: Vec2D.Vec2, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Rigid(bd) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Rigid({velocity = v | bd}), ch)
+            case _ => node
+        }
+
+    pub def gravityScale(v: Float32, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Rigid(bd) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Rigid({gravityScale = v | bd}), ch)
+            case _ => node
+        }
+}
+
+// ========================================================================
+// VisibleOnScreenNotifier2D
+// ========================================================================
+
+mod VisibleOnScreenNotifier2D {
+    pub def init(req: {name = String, rect = Vec2D.Vec2}): SceneTree.Node =
+        SceneTree.screenNotifier2D(req#name, {rect = req#rect})
+}
