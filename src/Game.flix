@@ -86,12 +86,15 @@ mod Game {
     // ========================================================================
 
     def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
-        let addIf = (pressed, direction, acc) -> if (pressed) Vec2D.add(acc, SceneTree.directionToVec(direction)) else acc;
-        let dir = Vec2D.zero()
-            |> addIf(Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp()),    SceneTree.Direction.Up)
-            |> addIf(Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown()),  SceneTree.Direction.Down)
-            |> addIf(Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft()),  SceneTree.Direction.Left)
-            |> addIf(Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight()), SceneTree.Direction.Right);
-        PlayerScene.movePlayer(dir, scene)
+        let dirVel = List.foldLeft((acc, entry) -> {
+            let (pressed, direction) = entry;
+            if (pressed) Vec2D.add(acc, SceneTree.directionToVec(direction)) else acc
+        }, Vec2D.zero(),
+            (Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp()),    SceneTree.Direction.Up)    ::
+            (Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown()),  SceneTree.Direction.Down)  ::
+            (Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft()),  SceneTree.Direction.Left)  ::
+            (Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight()), SceneTree.Direction.Right)  :: Nil);
+
+        PlayerScene.movePlayer(dirVel, scene)
 
 }
