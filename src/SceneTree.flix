@@ -13,6 +13,7 @@ mod SceneTree {
     pub enum CollisionShapeData {
         case RectShape(Vec2D.Vec2)
         case CircleShape(Float32)
+        case CapsuleShape(Float32, Float32)
     }
 
     pub type alias KinematicBodyData = { velocity = Vec2D.Vec2 }
@@ -34,15 +35,16 @@ mod SceneTree {
         smoothedPos = Vec2D.Vec2
     }
 
+    pub type alias AnimationEntry = {
+        frames = List[String]
+    }
+
     pub type alias AnimatedSpriteData = {
         size = Vec2D.Vec2,
         color = Game.Vec3,
-        texture = String,
         visible = Bool,
-        uvOffset = Vec2D.Vec2,
-        uvScale = Vec2D.Vec2,
-        frameCount = Int32,
-        frameWidth = Float32,
+        animations = Map[String, AnimationEntry],
+        currentAnimation = String,
         currentFrame = Int32,
         frameTimer = Float32,
         fps = Float32,
@@ -441,16 +443,21 @@ mod SceneTree {
         let Node.MkNode(name, pos, kind, children) = root;
         match kind {
             case NodeKind.AnimatedSprite(asd) =>
-                if (asd#playing and asd#frameCount > 1) {
-                    let newTimer = asd#frameTimer + dt;
-                    let frameDuration = 1.0f32 / asd#fps;
-                    if (newTimer >= frameDuration) {
-                        let newFrame = Int32.remainder(asd#currentFrame + 1, asd#frameCount);
-                        Node.MkNode(name, pos, NodeKind.AnimatedSprite({currentFrame = newFrame, frameTimer = newTimer - frameDuration | asd}), children)
-                    } else {
-                        Node.MkNode(name, pos, NodeKind.AnimatedSprite({frameTimer = newTimer | asd}), children)
-                    }
-                } else root
+                match Map.get(asd#currentAnimation, asd#animations) {
+                    case Some(entry) =>
+                        let fc = List.length(entry#frames);
+                        if (asd#playing and fc > 1) {
+                            let newTimer = asd#frameTimer + dt;
+                            let frameDuration = 1.0f32 / asd#fps;
+                            if (newTimer >= frameDuration) {
+                                let newFrame = Int32.remainder(asd#currentFrame + 1, fc);
+                                Node.MkNode(name, pos, NodeKind.AnimatedSprite({currentFrame = newFrame, frameTimer = newTimer - frameDuration | asd}), children)
+                            } else {
+                                Node.MkNode(name, pos, NodeKind.AnimatedSprite({frameTimer = newTimer | asd}), children)
+                            }
+                        } else root
+                    case None => root
+                }
             case _ =>
                 Node.MkNode(name, pos, kind, List.map(child -> stepAnimations(dt, child), children))
         }
@@ -470,14 +477,19 @@ mod SceneTree {
                 else List.flatMap(child -> collectDrawables(child, globalPos), children)
             case NodeKind.AnimatedSprite(asd) =>
                 if (asd#visible) {
-                    let uvX = asd#uvOffset#x + Int32.toFloat32(asd#currentFrame) * asd#frameWidth;
-                    let sd: SpriteData = {
-                        size = asd#size, color = asd#color, texture = asd#texture,
-                        visible = true,
-                        uvOffset = {x = uvX, y = asd#uvOffset#y},
-                        uvScale = asd#uvScale
-                    };
-                    (sd, globalPos) :: Nil
+                    match Map.get(asd#currentAnimation, asd#animations) {
+                        case Some(entry) =>
+                            let tex = List.nth(asd#currentFrame, entry#frames)
+                                |> Option.getWithDefault("");
+                            let sd: SpriteData = {
+                                size = asd#size, color = asd#color, texture = tex,
+                                visible = true,
+                                uvOffset = Vec2D.zero(),
+                                uvScale = Vec2D.one()
+                            };
+                            (sd, globalPos) :: Nil
+                        case None => Nil
+                    }
                 } else Nil
             case NodeKind.Shape(_) => Nil
             case NodeKind.Raycast(_) => Nil
@@ -648,9 +660,28 @@ mod SceneTree {
         (posA#x + sizeA#x > posB#x) and (posA#x < posB#x + sizeB#x) and
         (posA#y + sizeA#y > posB#y) and (posA#y < posB#y + sizeB#y)
 
+    def capsuleToRect(radius: Float32, height: Float32): Vec2D.Vec2 =
+        {x = 2.0f32 * radius, y = height}
+
     pub def checkShapeOverlap(posA: Vec2D.Vec2, shapeA: CollisionShapeData,
                                posB: Vec2D.Vec2, shapeB: CollisionShapeData): Bool =
-        match (shapeA, shapeB) {
+        let rectA = match shapeA {
+            case CollisionShapeData.CapsuleShape(r, h) => Some(capsuleToRect(r, h))
+            case _ => None
+        };
+        let rectB = match shapeB {
+            case CollisionShapeData.CapsuleShape(r, h) => Some(capsuleToRect(r, h))
+            case _ => None
+        };
+        let effA = match rectA {
+            case Some(sz) => CollisionShapeData.RectShape(sz)
+            case None => shapeA
+        };
+        let effB = match rectB {
+            case Some(sz) => CollisionShapeData.RectShape(sz)
+            case None => shapeB
+        };
+        match (effA, effB) {
             case (CollisionShapeData.RectShape(sizeA), CollisionShapeData.RectShape(sizeB)) =>
                 checkRectRect(posA, sizeA, posB, sizeB)
             case (CollisionShapeData.CircleShape(radius), CollisionShapeData.RectShape(size)) =>
@@ -661,12 +692,14 @@ mod SceneTree {
                 let cA = Vec2D.add(posA, {x = rA, y = rA});
                 let cB = Vec2D.add(posB, {x = rB, y = rB});
                 Vec2D.lengthSquared(Vec2D.sub(cA, cB)) < (rA + rB) * (rA + rB)
+            case _ => false
         }
 
     def shapeSize(shape: CollisionShapeData): Vec2D.Vec2 =
         match shape {
             case CollisionShapeData.RectShape(size) => size
             case CollisionShapeData.CircleShape(r) => {x = 2.0f32 * r, y = 2.0f32 * r}
+            case CollisionShapeData.CapsuleShape(r, h) => {x = 2.0f32 * r, y = h}
         }
 
     pub def detectKinematicAreaOverlaps(root: Node): List[OverlapEvent] =
@@ -867,6 +900,8 @@ mod SceneTree {
                     rayIntersectRect(origin, direction, body#position, size)
                 case CollisionShapeData.CircleShape(radius) =>
                     rayIntersectCircle(origin, direction, body#position, radius)
+                case CollisionShapeData.CapsuleShape(r, h) =>
+                    rayIntersectRect(origin, direction, body#position, capsuleToRect(r, h))
             };
             Option.flatMap(t ->
                 if (t > epsilon and t <= maxDistance) {

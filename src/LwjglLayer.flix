@@ -256,7 +256,7 @@ mod LwjglLayer {
         GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, GL11.GL_TRUE);
         GLFW.glfwWindowHint(GLFW.GLFW_RESIZABLE, GL11.GL_FALSE);
 
-        let window = GLFW.glfwCreateWindow(Game.screenWidth(), Game.screenHeight(), "Rogue", MemoryUtil.NULL, MemoryUtil.NULL);
+        let window = GLFW.glfwCreateWindow(Game.screenWidth(), Game.screenHeight(), "Dodge the Creeps!", MemoryUtil.NULL, MemoryUtil.NULL);
         GLFW.glfwMakeContextCurrent(window);
         GLFW.glfwSwapInterval(1);
         discard GL.createCapabilities();

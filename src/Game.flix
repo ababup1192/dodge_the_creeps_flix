@@ -1,7 +1,6 @@
-// Game module — types, effects, constants, and game logic for rogue
+// Game module — types, effects, and game logic for Dodge the Creeps
 
 mod Game {
-    import java.lang.System
 
     pub type alias Vec3 = {r = Float32, g = Float32, b = Float32}
 
@@ -23,12 +22,8 @@ mod Game {
     // Constants
     // ========================================================================
 
-    pub def screenWidth(): Int32 = 800
-    pub def screenHeight(): Int32 = 600
-    pub def tileSize(): Float32 = 32.0f32
-    pub def gridCols(): Int32 = 50
-    pub def gridRows(): Int32 = 38
-    pub def moveSpeed(): Float32 = 192.0f32
+    pub def screenWidth(): Int32 = 480
+    pub def screenHeight(): Int32 = 720
 
     // WASD keys
     pub def keyW(): Int32 = 87
@@ -46,33 +41,18 @@ mod Game {
     // ========================================================================
 
     pub def textureManifest(): List[(String, String, Bool)] =
-        ("npc", "textures/npc.png", true) ::
-        ("floor", "textures/atlas_floor-16x16.png", true) ::
-        ("wall", "textures/atlas_walls_low-16x16.png", true) ::
-        ("wall_high", "textures/atlas_walls_high-16x32.png", true) ::
+        ("playerGrey_walk1", "textures/playerGrey_walk1.png", true) ::
+        ("playerGrey_walk2", "textures/playerGrey_walk2.png", true) ::
+        ("playerGrey_up1", "textures/playerGrey_up1.png", true) ::
+        ("playerGrey_up2", "textures/playerGrey_up2.png", true) ::
         Nil
 
     // ========================================================================
     // Game Initialization
     // ========================================================================
 
-    pub def initGame(_playerRow: Int32, _playerCol: Int32): GameState \ IO =
-        let seed = System.nanoTime();
-        let floors = Dungeon.generate(gridCols(), gridRows(), seed);
-        let start = Dungeon.playerStartForRooms(gridCols(), gridRows(), seed);
-        {
-            scene = RogueScene.buildInitialScene(
-                gridCols(), gridRows(), start#col, start#row,
-                tileSize(), moveSpeed(), floors)
-        }
-
-    /// Build game state from a pre-built floor set (for tests).
-    pub def initGameWithFloors(floors: Set[(Int32, Int32)], playerRow: Int32, playerCol: Int32): GameState =
-        {
-            scene = RogueScene.buildInitialScene(
-                gridCols(), gridRows(), playerCol, playerRow,
-                tileSize(), moveSpeed(), floors)
-        }
+    pub def initGame(_playerRow: Int32, _playerCol: Int32): GameState =
+        {scene = MainScene.buildInitialScene()}
 
     // ========================================================================
     // Game Loop
@@ -99,20 +79,9 @@ mod Game {
         let dt = Game.getDeltaTime();
         {scene = state#scene
             |> processInput
-            |> RogueScene.stepPhysics(dt)}
+            |> MainScene.stepPhysics(dt)}
 
     def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
-        if (PlayerScene.isPlayerMoving(scene)) scene
-        else {
-            let up = Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp());
-            let down = Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown());
-            let left = Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft());
-            let right = Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight());
-            let ts = tileSize();
-            if (up) PlayerScene.movePlayer(SceneTree.Direction.Up, ts, scene)
-            else if (down) PlayerScene.movePlayer(SceneTree.Direction.Down, ts, scene)
-            else if (left) PlayerScene.movePlayer(SceneTree.Direction.Left, ts, scene)
-            else if (right) PlayerScene.movePlayer(SceneTree.Direction.Right, ts, scene)
-            else scene
-        }
+        discard Game.isKeyPressed(keyW());
+        scene
 }
