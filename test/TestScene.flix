@@ -261,7 +261,7 @@ def testPhysicsStepKinematicBody(): Unit \ Assert =
         collisionShape2D("PaddleCollider", SceneTree.CollisionShapeData.RectShape({x = 100.0f32, y = 20.0f32})) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), paddle :: Nil);
-    let config = {screenSize = {x = 800.0f32, y = 600.0f32}, anchorPos = {x = 100.0f32, y = 580.0f32}, anchorWidth = 100.0f32};
+    let config = {screenSize = {x = 800.0f32, y = 600.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 0.1f32, config)
     } with handler SceneTree.OnCollision {
@@ -271,29 +271,6 @@ def testPhysicsStepKinematicBody(): Unit \ Assert =
     let pos = SceneTree.globalPosition("Paddle", newRoot);
     let px = pos |> Option.map(p -> p#x);
     Assert.assertEq(expected = Some(150.0f32), px)
-
-@Test
-def testPhysicsStepRigidBodyStuck(): Unit \ Assert =
-    let paddle = kinematicBody2D("Paddle", mkPos(350.0f32, 580.0f32),
-        {velocity = Vec2D.zero()},
-        collisionShape2D("PaddleCollider", SceneTree.CollisionShapeData.RectShape({x = 100.0f32, y = 20.0f32})) :: Nil
-    );
-    let ball = rigidBody2D("Ball", mkPos(0.0f32, 0.0f32),
-        {velocity = {x = 100.0f32, y = -350.0f32}, stuck = true, gravityScale = 1.0f32, rotation = 0.0f32},
-        collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
-    );
-    let root = node2D("Root", Vec2D.zero(), paddle :: ball :: Nil);
-    let config = {screenSize = {x = 800.0f32, y = 600.0f32}, anchorPos = {x = 350.0f32, y = 580.0f32}, anchorWidth = 100.0f32};
-    let newRoot = run {
-        SceneTree.stepAndCollide(root, 0.1f32, config)
-    } with handler SceneTree.OnCollision {
-        def bodyEntered(_, _, _, k) = k(())
-        def areaEntered(_, _, _, k) = k(())
-    };
-    let pos = SceneTree.globalPosition("Ball", newRoot);
-    let px = pos |> Option.map(p -> p#x);
-    let expectedX = 350.0f32 + 100.0f32 / 2.0f32 - 12.5f32;
-    Assert.assertEq(expected = Some(expectedX), px)
 
 // --- updateKinematicBody ---
 
@@ -310,22 +287,6 @@ def testUpdateKinematicBody(): Unit \ Assert =
         |> Option.flatMap(SceneTree.kinematicBodyData)
         |> Option.map(bd -> bd#velocity#x);
     Assert.assertEq(expected = Some(500.0f32), vel)
-
-// --- updateRigidBody ---
-
-@Test
-def testUpdateRigidBody(): Unit \ Assert =
-    let ball = rigidBody2D("Ball", mkPos(50.0f32, 50.0f32),
-        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = true, gravityScale = 1.0f32, rotation = 0.0f32},
-        Nil
-    );
-    let root = node2D("Root", Vec2D.zero(), ball :: Nil);
-    let updated = SceneTree.updateRigidBody("Ball",
-        bd -> {stuck = false | bd}, root);
-    let stuck = SceneTree.findNode("Ball", updated)
-        |> Option.flatMap(SceneTree.rigidBodyData)
-        |> Option.map(bd -> bd#stuck);
-    Assert.assertEq(expected = Some(false), stuck)
 
 // --- updateStaticBody ---
 
@@ -361,7 +322,7 @@ def testSetNodePosition(): Unit \ Assert =
 @Test
 def testRigidBodyData(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(50.0f32, 50.0f32),
-        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = true, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = 100.0f32, y = -200.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         Nil
     );
     let result = SceneTree.rigidBodyData(ball);
@@ -426,7 +387,7 @@ def testFindCircleShapeNone(): Unit \ Assert =
 @Test
 def testDetectCollisionsBallHitsBrick(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = 0.0f32, y = 100.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(100.0f32, 100.0f32),
@@ -442,7 +403,7 @@ def testDetectCollisionsBallHitsBrick(): Unit \ Assert =
 @Test
 def testDetectCollisionsNoHit(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(0.0f32, 0.0f32),
-        {velocity = {x = 100.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = 100.0f32, y = 100.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(200.0f32, 200.0f32),
@@ -454,23 +415,9 @@ def testDetectCollisionsNoHit(): Unit \ Assert =
     Assert.assertEq(expected = 0, List.length(events))
 
 @Test
-def testDetectCollisionsStuckBallIgnored(): Unit \ Assert =
-    let ball = rigidBody2D("Ball", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = true, gravityScale = 1.0f32, rotation = 0.0f32},
-        collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
-    );
-    let brick = staticBody2D("Brick_0", mkPos(100.0f32, 100.0f32),
-        {isSolid = false, destroyed = false},
-        collisionShape2D("BrickCollider", SceneTree.CollisionShapeData.RectShape({x = 50.0f32, y = 20.0f32})) :: Nil
-    );
-    let root = node2D("Root", Vec2D.zero(), ball :: brick :: Nil);
-    let events = SceneTree.detectCollisions(root);
-    Assert.assertEq(expected = 0, List.length(events))
-
-@Test
 def testDetectCollisionsAreaContainsNode(): Unit \ Assert =
     let ball = rigidBody2D("Ball", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = 0.0f32, y = 100.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         collisionShape2D("BallCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let brick = staticBody2D("Brick_0", mkPos(100.0f32, 100.0f32),
@@ -523,7 +470,7 @@ def testNonPlainNodeDoesNotRecursePhysics(): Unit \ Assert =
         innerKinematic :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), outerKinematic :: Nil);
-    let config = {screenSize = {x = 800.0f32, y = 600.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 100.0f32};
+    let config = {screenSize = {x = 800.0f32, y = 600.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 1.0f32, config)
     } with handler SceneTree.OnCollision {
@@ -573,7 +520,7 @@ def testKinematicBodyStopsAtScreenEdge(): Unit \ Assert =
         collisionShape2D("Collider", SceneTree.CollisionShapeData.RectShape({x = 100.0f32, y = 20.0f32})) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
-    let config = {screenSize = {x = 800.0f32, y = 600.0f32}, anchorPos = mkPos(100.0f32, 300.0f32), anchorWidth = 100.0f32};
+    let config = {screenSize = {x = 800.0f32, y = 600.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 0.1f32, config)
     } with handler SceneTree.OnCollision {
@@ -599,8 +546,8 @@ def testKinematicBodyAlwaysSolid(): Unit \ Assert =
 
 // --- RigidBody2D (Rigid) ---
 // 速度で自律移動する物理ボディ。
-// stuck=true: アンカー（KinematicBody2D）の上に固定される。衝突判定の対象外。
-// stuck=false: 速度で飛び回り、画面の左壁・右壁・上壁で速度が反転する。
+// gravityScale > 0 では画面の左壁・右壁・上壁で速度が反転する。
+// gravityScale == 0 では直線移動（壁反射なし）。
 // collectBodies には含まれない（衝突の「発信者」であり「受信者」ではない）。
 // collectRigidBodies にのみ含まれる。
 
@@ -608,11 +555,11 @@ def testKinematicBodyAlwaysSolid(): Unit \ Assert =
 @Test
 def testRigidBodyReflectsOffLeftWall(): Unit \ Assert =
     let body = rigidBody2D("Projectile", mkPos(5.0f32, 300.0f32),
-        {velocity = {x = -200.0f32, y = 0.0f32}, stuck = false, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = -200.0f32, y = 0.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         collisionShape2D("Collider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
-    let config = {screenSize = {x = 800.0f32, y = 600.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 100.0f32};
+    let config = {screenSize = {x = 800.0f32, y = 600.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 0.1f32, config)
     } with handler SceneTree.OnCollision {
@@ -632,7 +579,7 @@ def testRigidBodyReflectsOffLeftWall(): Unit \ Assert =
 @Test
 def testRigidBodyNotInCollectBodies(): Unit \ Assert =
     let body = rigidBody2D("Projectile", mkPos(100.0f32, 100.0f32),
-        {velocity = {x = 100.0f32, y = -200.0f32}, stuck = false, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = 100.0f32, y = -200.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         collisionShape2D("Collider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
@@ -673,7 +620,7 @@ def testStaticBodyDoesNotMove(): Unit \ Assert =
         collisionShape2D("WC", SceneTree.CollisionShapeData.RectShape({x = 80.0f32, y = 20.0f32})) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
-    let config = {screenSize = {x = 800.0f32, y = 600.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 100.0f32};
+    let config = {screenSize = {x = 800.0f32, y = 600.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 1.0f32, config)
     } with handler SceneTree.OnCollision {
@@ -708,7 +655,7 @@ def testArea2DCollectedAsBodyNotSolid(): Unit \ Assert =
 @Test
 def testArea2DCollisionEventHasAreaKind(): Unit \ Assert =
     let projectile = rigidBody2D("Projectile", mkPos(112.5f32, 83.0f32),
-        {velocity = {x = 0.0f32, y = 100.0f32}, stuck = false, gravityScale = 1.0f32, rotation = 0.0f32},
+        {velocity = {x = 0.0f32, y = 100.0f32}, gravityScale = 1.0f32, rotation = 0.0f32},
         collisionShape2D("ProjCollider", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let sensor = area2D("Sensor", mkPos(100.0f32, 100.0f32),
@@ -845,11 +792,11 @@ def testNamedAnimationCollectDrawablesTexture(): Unit \ Assert =
 @Test
 def testRigidBodyGravityScaleZeroLinearMove(): Unit \ Assert =
     let body = rigidBody2D("Mob", mkPos(100.0f32, 200.0f32),
-        {velocity = {x = 300.0f32, y = -150.0f32}, stuck = false, gravityScale = 0.0f32, rotation = 0.0f32},
+        {velocity = {x = 300.0f32, y = -150.0f32}, gravityScale = 0.0f32, rotation = 0.0f32},
         collisionShape2D("C", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
-    let config = {screenSize = {x = 480.0f32, y = 720.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 0.0f32};
+    let config = {screenSize = {x = 480.0f32, y = 720.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 1.0f32, config)
     } with handler SceneTree.OnCollision {
@@ -864,11 +811,11 @@ def testRigidBodyGravityScaleZeroLinearMove(): Unit \ Assert =
 def testRigidBodyGravityScaleZeroNoBounce(): Unit \ Assert =
     // Moves past left edge without bouncing
     let body = rigidBody2D("Mob", mkPos(10.0f32, 200.0f32),
-        {velocity = {x = -200.0f32, y = 0.0f32}, stuck = false, gravityScale = 0.0f32, rotation = 0.0f32},
+        {velocity = {x = -200.0f32, y = 0.0f32}, gravityScale = 0.0f32, rotation = 0.0f32},
         collisionShape2D("C", SceneTree.CollisionShapeData.CircleShape(12.5f32)) :: Nil
     );
     let root = node2D("Root", Vec2D.zero(), body :: Nil);
-    let config = {screenSize = {x = 480.0f32, y = 720.0f32}, anchorPos = Vec2D.zero(), anchorWidth = 0.0f32};
+    let config = {screenSize = {x = 480.0f32, y = 720.0f32}};
     let newRoot = run {
         SceneTree.stepAndCollide(root, 1.0f32, config)
     } with handler SceneTree.OnCollision {

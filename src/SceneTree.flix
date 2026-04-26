@@ -17,7 +17,7 @@ mod SceneTree {
     }
 
     pub type alias KinematicBodyData = { velocity = Vec2D.Vec2 }
-    pub type alias RigidBodyData = { velocity = Vec2D.Vec2, stuck = Bool, gravityScale = Float32, rotation = Float32 }
+    pub type alias RigidBodyData = { velocity = Vec2D.Vec2, gravityScale = Float32, rotation = Float32 }
     pub type alias StaticBodyData = { isSolid = Bool, destroyed = Bool }
     pub type alias AreaData = { velocity = Vec2D.Vec2 }
     pub type alias CharacterBodyData = { targetPos = Vec2D.Vec2, moveSpeed = Float32 }
@@ -117,9 +117,7 @@ mod SceneTree {
     }
 
     pub type alias PhysicsConfig = {
-        screenSize = Vec2D.Vec2,
-        anchorPos = Vec2D.Vec2,
-        anchorWidth = Float32
+        screenSize = Vec2D.Vec2
     }
 
     pub type alias CollisionEvent = {
@@ -168,8 +166,7 @@ mod SceneTree {
         name = String,
         node = Node,
         globalPos = Vec2D.Vec2,
-        radius = Float32,
-        stuck = Bool
+        radius = Float32
     }
 
     // ========================================================================
@@ -681,9 +678,9 @@ mod SceneTree {
         let Node.MkNode(name, pos, kind, children) = node;
         let globalPos = Vec2D.add(parentPos, pos);
         match kind {
-            case NodeKind.Rigid(bd) =>
+            case NodeKind.Rigid(_bd) =>
                 let radius = findCircleShape(children) |> Option.getWithDefault(12.5f32);
-                {name = name, node = node, globalPos = globalPos, radius = radius, stuck = bd#stuck} :: Nil
+                {name = name, node = node, globalPos = globalPos, radius = radius} :: Nil
             case _ =>
                 List.flatMap(child -> collectRigidBodiesHelper(child, globalPos), children)
         }
@@ -697,8 +694,7 @@ mod SceneTree {
 
     def detectCollisionsFromBodies(rigids: List[RigidBodyInfo], bodies: List[BodyInfo]): List[CollisionEvent] =
         List.flatMap(rigid ->
-            if (rigid#stuck) Nil
-            else List.filterMap(body ->
+            List.filterMap(body ->
                 match body#shape {
                     case CollisionShapeData.RectShape(size) =>
                         checkCircleRect(rigid#globalPos, rigid#radius, body#position, size)
@@ -1051,15 +1047,10 @@ mod SceneTree {
         match kind {
             case NodeKind.Kinematic(bodyData) =>
                 let newX = pos#x + bodyData#velocity#x * dt;
-                let clampedX = Float32.max(0.0f32, Float32.min(config#screenSize#x - config#anchorWidth, newX));
+                let clampedX = Float32.max(0.0f32, Float32.min(config#screenSize#x, newX));
                 Node.MkNode(name, {x = clampedX, y = pos#y}, kind, children)
             case NodeKind.Rigid(bodyData) =>
-                if (bodyData#stuck) {
-                    let ballRadius = findCircleShape(children) |> Option.getWithDefault(12.5f32);
-                    let bx = config#anchorPos#x + config#anchorWidth / 2.0f32 - ballRadius;
-                    let by = config#anchorPos#y - ballRadius * 2.0f32;
-                    Node.MkNode(name, {x = bx, y = by}, kind, children)
-                } else if (bodyData#gravityScale == 0.0f32) {
+                if (bodyData#gravityScale == 0.0f32) {
                     let newX = pos#x + bodyData#velocity#x * dt;
                     let newY = pos#y + bodyData#velocity#y * dt;
                     Node.MkNode(name, {x = newX, y = newY}, kind, children)

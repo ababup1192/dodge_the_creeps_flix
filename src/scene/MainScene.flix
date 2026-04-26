@@ -67,9 +67,7 @@ mod MainScene {
     pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ Math.Random =
         let screenSize = {x = screenW(), y = screenH()};
         let config: SceneTree.PhysicsConfig = {
-            screenSize = screenSize,
-            anchorPos = Vec2D.zero(),
-            anchorWidth = 0.0f32
+            screenSize = screenSize
         };
         run {
             {scene = SceneTree.stepAndCollide(state#scene, dt, config)

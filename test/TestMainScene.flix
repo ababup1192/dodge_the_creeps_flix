@@ -68,7 +68,7 @@ def testRigidAreaOverlapDetected(): Unit \ Assert =
     // Mob (RigidBody) at same position as Player (Area2D) → overlap detected
     let player = PlayerScene.buildPlayer({x = 100.0f32, y = 100.0f32});
     let mob = SceneTree.rigidBody2D("Mob_0", {x = 100.0f32, y = 100.0f32},
-        {velocity = Vec2D.zero(), stuck = false, gravityScale = 0.0f32, rotation = 0.0f32},
+        {velocity = Vec2D.zero(), gravityScale = 0.0f32, rotation = 0.0f32},
         SceneTree.collisionShape2D("MobShape", SceneTree.CollisionShapeData.CapsuleShape(27.0f32, 67.5f32)) :: Nil);
     let root = SceneTree.node2D(MainScene.rootName(), Vec2D.zero(), player :: mob :: Nil);
     let overlaps = SceneTree.detectRigidAreaOverlaps(root);
@@ -78,7 +78,7 @@ def testRigidAreaOverlapDetected(): Unit \ Assert =
 def testRigidAreaOverlapNotDetectedWhenFar(): Unit \ Assert =
     let player = PlayerScene.buildPlayer({x = 0.0f32, y = 0.0f32});
     let mob = SceneTree.rigidBody2D("Mob_0", {x = 400.0f32, y = 400.0f32},
-        {velocity = Vec2D.zero(), stuck = false, gravityScale = 0.0f32, rotation = 0.0f32},
+        {velocity = Vec2D.zero(), gravityScale = 0.0f32, rotation = 0.0f32},
         SceneTree.collisionShape2D("MobShape", SceneTree.CollisionShapeData.CapsuleShape(27.0f32, 67.5f32)) :: Nil);
     let root = SceneTree.node2D(MainScene.rootName(), Vec2D.zero(), player :: mob :: Nil);
     let overlaps = SceneTree.detectRigidAreaOverlaps(root);

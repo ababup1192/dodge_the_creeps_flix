@@ -264,7 +264,7 @@ mod Camera2D {
 mod RigidBody2D {
     pub def init(req: {name = String, pos = Vec2D.Vec2, children = List[SceneTree.Node]}): SceneTree.Node =
         SceneTree.rigidBody2D(req#name, req#pos,
-            {velocity = Vec2D.zero(), stuck = false, gravityScale = 1.0f32, rotation = 0.0f32}, req#children)
+            {velocity = Vec2D.zero(), gravityScale = 1.0f32, rotation = 0.0f32}, req#children)
 
     pub def velocity(v: Vec2D.Vec2, node: SceneTree.Node): SceneTree.Node =
         let SceneTree.Node.MkNode(n, p, kind, ch) = node;
