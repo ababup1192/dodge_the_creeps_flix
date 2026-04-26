@@ -5,6 +5,9 @@
 // ========================================================================
 
 def runOneFrame(state: Game.GameState, dt: Float32): Game.GameState =
+    runOneFrameWithKeys(state, dt, Set.empty())
+
+def runOneFrameWithKeys(state: Game.GameState, dt: Float32, keys: Set[Int32]): Game.GameState =
     run {
         Game.updateGame(state)
     } with handler Game.Game {
@@ -12,7 +15,7 @@ def runOneFrame(state: Game.GameState, dt: Float32): Game.GameState =
         def render(_scene, k)        = k(())
         def shouldClose(k)           = k(true)
         def getDeltaTime(k)          = k(dt)
-        def isKeyPressed(_keyCode, k) = k(false)
+        def isKeyPressed(keyCode, k) = k(Set.memberOf(keyCode, keys))
     }
 
 // ========================================================================
@@ -32,3 +35,45 @@ def testUpdateGameNoInputPreservesScene(): Unit \ Assert =
     let playerPos = SceneTree.globalPosition("Player", result#scene) |> Option.getWithDefault(Vec2D.zero());
     Assert.assertEq(expected = 240.0f32, playerPos#x);
     Assert.assertEq(expected = 360.0f32, playerPos#y)
+
+@Test
+def testMoveRight(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let result = runOneFrameWithKeys(state, 1.0f32, Set#{Game.keyD()});
+    let pos = SceneTree.globalPosition("Player", result#scene) |> Option.getWithDefault(Vec2D.zero());
+    Assert.assertTrue(pos#x > 240.0f32)
+
+@Test
+def testMoveLeft(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let result = runOneFrameWithKeys(state, 1.0f32, Set#{Game.keyA()});
+    let pos = SceneTree.globalPosition("Player", result#scene) |> Option.getWithDefault(Vec2D.zero());
+    Assert.assertTrue(pos#x < 240.0f32)
+
+@Test
+def testMoveDown(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let result = runOneFrameWithKeys(state, 1.0f32, Set#{Game.keyS()});
+    let pos = SceneTree.globalPosition("Player", result#scene) |> Option.getWithDefault(Vec2D.zero());
+    Assert.assertTrue(pos#y > 360.0f32)
+
+@Test
+def testMoveUp(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let result = runOneFrameWithKeys(state, 1.0f32, Set#{Game.keyW()});
+    let pos = SceneTree.globalPosition("Player", result#scene) |> Option.getWithDefault(Vec2D.zero());
+    Assert.assertTrue(pos#y < 360.0f32)
+
+@Test
+def testNoInputStopsAnimation(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let result = runOneFrame(state, 0.016f32);
+    let spriteNode = SceneTree.findNode("PlayerSprite", result#scene);
+    let playing = match spriteNode {
+        case Some(node) => match SceneTree.nodeKind(node) {
+            case SceneTree.NodeKind.AnimatedSprite(asd) => asd#playing
+            case _ => true
+        }
+        case None => true
+    };
+    Assert.assertFalse(playing)

@@ -61,32 +61,37 @@ mod AnimatedSprite2D {
             currentFrame = 0,
             frameTimer = 0.0f32,
             fps = 6.0f32,
-            playing = true
+            playing = true,
+            flipH = false,
+            flipV = false
         })
 
+    def modify(f: SceneTree.AnimatedSpriteData -> SceneTree.AnimatedSpriteData, node: SceneTree.Node): SceneTree.Node =
+        SceneTree.updateAnimatedSprite(SceneTree.nodeName(node), f, node)
+
     pub def color(v: Game.Vec3, node: SceneTree.Node): SceneTree.Node =
-        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
-        match kind {
-            case SceneTree.NodeKind.AnimatedSprite(asd) =>
-                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.AnimatedSprite({color = v | asd}), ch)
-            case _ => node
-        }
+        modify(asd -> {color = v | asd}, node)
 
     pub def fps(v: Float32, node: SceneTree.Node): SceneTree.Node =
-        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
-        match kind {
-            case SceneTree.NodeKind.AnimatedSprite(asd) =>
-                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.AnimatedSprite({fps = v | asd}), ch)
-            case _ => node
-        }
+        modify(asd -> {fps = v | asd}, node)
 
     pub def playing(v: Bool, node: SceneTree.Node): SceneTree.Node =
-        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
-        match kind {
-            case SceneTree.NodeKind.AnimatedSprite(asd) =>
-                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.AnimatedSprite({playing = v | asd}), ch)
-            case _ => node
-        }
+        modify(asd -> {playing = v | asd}, node)
+
+    pub def play(node: SceneTree.Node): SceneTree.Node =
+        playing(true, node)
+
+    pub def stop(node: SceneTree.Node): SceneTree.Node =
+        playing(false, node)
+
+    pub def animation(v: String, node: SceneTree.Node): SceneTree.Node =
+        modify(asd -> {currentAnimation = v | asd}, node)
+
+    pub def flipH(v: Bool, node: SceneTree.Node): SceneTree.Node =
+        modify(asd -> {flipH = v | asd}, node)
+
+    pub def flipV(v: Bool, node: SceneTree.Node): SceneTree.Node =
+        modify(asd -> {flipV = v | asd}, node)
 }
 
 // ========================================================================
@@ -96,6 +101,14 @@ mod AnimatedSprite2D {
 mod Area2D {
     pub def init(req: {name = String, pos = Vec2D.Vec2, children = List[SceneTree.Node]}): SceneTree.Node =
         SceneTree.area2D(req#name, req#pos, {velocity = Vec2D.zero()}, req#children)
+
+    pub def velocity(v: Vec2D.Vec2, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Area(ad) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Area({velocity = v | ad}), ch)
+            case _ => node
+        }
 }
 
 // ========================================================================

@@ -1,7 +1,11 @@
 // PlayerScene — Dodge the Creeps player (Area2D-based)
 
 mod PlayerScene {
+    use PlayerScene.playerSpeed
+    use AnimatedSprite2D.{ animation, flipH, flipV, fps, play, stop }
     pub def playerName(): String = "Player"
+    def spriteName(): String = "PlayerSprite"
+    pub def playerSpeed(): Float32 = 400.0f32
 
     // ========================================================================
     // Animation Definitions
@@ -13,6 +17,40 @@ mod PlayerScene {
         Map.empty()))
 
     // ========================================================================
+    // Movement
+    // ========================================================================
+
+    // Node accessors (like Godot's $ syntax)
+    def player(f: SceneTree.Node -> SceneTree.Node, scene: SceneTree.Node): SceneTree.Node =
+        SceneTree.mapNode(playerName(), f, scene)
+
+
+    def sprite(f: SceneTree.Node -> SceneTree.Node, scene: SceneTree.Node): SceneTree.Node =
+        SceneTree.mapNode(spriteName(), f, scene)
+
+    pub def movePlayer(dirVelocity: Vec2D.Vec2, scene: SceneTree.Node): SceneTree.Node =
+        let animated = if (dirVelocity#x != 0.0f32)
+                scene |> sprite(s ->
+                s |> animation("walk")
+                     |> flipV(false)
+                     |> flipH(dirVelocity#x < 0.0f32))
+            else if (dirVelocity#y != 0.0f32)
+                scene |> sprite(s ->
+                s|> animation("up")
+                |> flipV(dirVelocity#y > 0.0f32))
+            else
+                scene;  
+
+        if (Vec2D.length(dirVelocity) > 0.0f32)
+            animated
+                |> player(Area2D.velocity(Vec2D.mul(Vec2D.normalized(dirVelocity), playerSpeed())))
+                |> sprite(play)
+        else
+            animated
+                |> player(Area2D.velocity(Vec2D.zero()))
+                |> sprite(stop)
+       
+    // ========================================================================
     // Player Node Building
     // ========================================================================
 
@@ -23,12 +61,13 @@ mod PlayerScene {
                 animations = playerAnimations(),
                 initialAnimation = "walk"
             })
-            |> AnimatedSprite2D.fps(6.0f32);
+            |> fps(6.0f32);
         let playerShape = SceneTree.collisionShape2D("PlayerShape",
             SceneTree.CollisionShapeData.CapsuleShape(27.0f32, 67.5f32));
         Area2D.init({
             name = playerName(), pos = startPos,
             children = playerSprite :: playerShape :: Nil
         })
+
 
 }

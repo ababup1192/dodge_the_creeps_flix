@@ -48,7 +48,9 @@ mod SceneTree {
         currentFrame = Int32,
         frameTimer = Float32,
         fps = Float32,
-        playing = Bool
+        playing = Bool,
+        flipH = Bool,
+        flipV = Bool
     }
 
     pub type alias RaycastData = {
@@ -481,11 +483,15 @@ mod SceneTree {
                         case Some(entry) =>
                             let tex = List.nth(asd#currentFrame, entry#frames)
                                 |> Option.getWithDefault("");
+                            let sx = if (asd#flipH) -1.0f32 else 1.0f32;
+                            let sy = if (asd#flipV) -1.0f32 else 1.0f32;
+                            let ox = if (asd#flipH) 1.0f32 else 0.0f32;
+                            let oy = if (asd#flipV) 1.0f32 else 0.0f32;
                             let sd: SpriteData = {
                                 size = asd#size, color = asd#color, texture = tex,
                                 visible = true,
-                                uvOffset = Vec2D.zero(),
-                                uvScale = Vec2D.one()
+                                uvOffset = {x = ox, y = oy},
+                                uvScale = {x = sx, y = sy}
                             };
                             (sd, globalPos) :: Nil
                         case None => Nil

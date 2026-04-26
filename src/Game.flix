@@ -81,7 +81,17 @@ mod Game {
             |> processInput
             |> MainScene.stepPhysics(dt)}
 
+    // ========================================================================
+    // Input Processing
+    // ========================================================================
+
     def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
-        discard Game.isKeyPressed(keyW());
-        scene
+        let addIf = (pressed, direction, acc) -> if (pressed) Vec2D.add(acc, SceneTree.directionToVec(direction)) else acc;
+        let dir = Vec2D.zero()
+            |> addIf(Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp()),    SceneTree.Direction.Up)
+            |> addIf(Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown()),  SceneTree.Direction.Down)
+            |> addIf(Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft()),  SceneTree.Direction.Left)
+            |> addIf(Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight()), SceneTree.Direction.Right);
+        PlayerScene.movePlayer(dir, scene)
+
 }
