@@ -19,7 +19,7 @@ mod Sprite2D {
             uvScale = Vec2D.one()
         })
 
-    pub def color(v: Game.Vec3, node: SceneTree.Node): SceneTree.Node =
+    pub def color(v: Engine.Color, node: SceneTree.Node): SceneTree.Node =
         let SceneTree.Node.MkNode(n, p, kind, ch) = node;
         match kind {
             case SceneTree.NodeKind.Sprite(sd) =>
@@ -69,7 +69,7 @@ mod AnimatedSprite2D {
     def modify(f: SceneTree.AnimatedSpriteData -> SceneTree.AnimatedSpriteData, node: SceneTree.Node): SceneTree.Node =
         SceneTree.updateAnimatedSprite(SceneTree.nodeName(node), f, node)
 
-    pub def color(v: Game.Vec3, node: SceneTree.Node): SceneTree.Node =
+    pub def color(v: Engine.Color, node: SceneTree.Node): SceneTree.Node =
         modify(asd -> {color = v | asd}, node)
 
     pub def fps(v: Float32, node: SceneTree.Node): SceneTree.Node =
@@ -368,10 +368,10 @@ mod PathFollow2D {
 // ========================================================================
 
 mod Label2D {
-    pub def init(req: {name = String, pos = Vec2D.Vec2, text = String, fontSize = Float32}): SceneTree.Node =
+    pub def init(req: {name = String, pos = Vec2D.Vec2, text = String, fontSize = Float32, font = String}): SceneTree.Node =
         SceneTree.label2D(req#name, req#pos, {
             text = req#text,
-            font = Game.defaultFont(),
+            font = req#font,
             fontSize = req#fontSize,
             color = {r = 1.0f32, g = 1.0f32, b = 1.0f32},
             visible = true,
@@ -411,7 +411,7 @@ mod Label2D {
             case _ => node
         }
 
-    pub def color(v: Game.Vec3, node: SceneTree.Node): SceneTree.Node =
+    pub def color(v: Engine.Color, node: SceneTree.Node): SceneTree.Node =
         let SceneTree.Node.MkNode(n, p, kind, ch) = node;
         match kind {
             case SceneTree.NodeKind.Label(ld) =>
@@ -433,10 +433,10 @@ mod Label2D {
 // ========================================================================
 
 mod Button2D {
-    pub def init(req: {name = String, pos = Vec2D.Vec2, text = String, fontSize = Float32}): SceneTree.Node =
+    pub def init(req: {name = String, pos = Vec2D.Vec2, text = String, fontSize = Float32, font = String}): SceneTree.Node =
         SceneTree.button2D(req#name, req#pos, {
             text = req#text,
-            font = Game.defaultFont(),
+            font = req#font,
             fontSize = req#fontSize,
             color = {r = 1.0f32, g = 1.0f32, b = 1.0f32},
             visible = false

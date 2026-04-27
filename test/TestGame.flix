@@ -7,25 +7,24 @@
 def runOneFrame(state: Game.GameState, dt: Float32): Game.GameState =
     runOneFrameWithKeys(state, dt, Set.empty())
 
-def runOneFrameWithKeys(state: Game.GameState, dt: Float32, keys: Set[Int32]): Game.GameState =
+def runOneFrameWithKeys(state: Game.GameState, dt: Float32, keys: Set[Engine.Key]): Game.GameState =
     run {
         Game.updateGame(state)
     } with handler Math.Random {
         def randomFloat64(k) = k(0.5)
         def randomInt64(k) = k(0i64)
     }
-    with handler Game.Audio {
+    with handler Engine.Audio {
         def playAudio(_name, k) = k(())
         def stopAudio(_name, k) = k(())
     }
-    with handler Game.Game {
-        def getInitialState(k)       = k(state)
+    with handler Engine.Game {
         def render(_scene, k)        = k(())
         def shouldClose(k)           = k(true)
         def getDeltaTime(k)          = k(dt)
-        def isKeyPressed(keyCode, k) = k(Set.memberOf(keyCode, keys))
+        def isKeyPressed(key, k) = k(Set.memberOf(key, keys))
     }
-    with handler Game.Mouse {
+    with handler Engine.Mouse {
         def isMousePressed(k) = k(false)
         def getMouseX(k)      = k(0.0f32)
         def getMouseY(k)      = k(0.0f32)
@@ -35,7 +34,7 @@ def runOneFrameWithKeys(state: Game.GameState, dt: Float32, keys: Set[Int32]): G
 def activeGameState(): Game.GameState =
     let state = Game.initGame(0, 0);
     run { MainScene.newGame(state) }
-    with handler Game.Audio {
+    with handler Engine.Audio {
         def playAudio(_name, k) = k(())
         def stopAudio(_name, k) = k(())
     }

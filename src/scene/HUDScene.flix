@@ -34,26 +34,27 @@ mod HUDScene {
     // ========================================================================
 
     pub def buildHUD(): SceneTree.Node =
+        let font = Game.defaultFont();
         let scoreLabel = Label2D.init({
                 name = childName(Child.ScoreLabel), pos = {x = 240.0f32, y = 44.0f32},
-                text = "0", fontSize = 48.0f32
+                text = "0", fontSize = 48.0f32, font = font
             })
             |> Label2D.centered(true);
         let message = Label2D.init({
                 name = childName(Child.Message), pos = {x = 240.0f32, y = 340.0f32},
-                text = "", fontSize = 64.0f32
+                text = "", fontSize = 64.0f32, font = font
             })
             |> Label2D.centered(true)
             |> Label2D.visible(false);
         let titleLine2 = Label2D.init({
                 name = childName(Child.TitleLine2), pos = {x = 240.0f32, y = 378.0f32},
-                text = "", fontSize = 64.0f32
+                text = "", fontSize = 64.0f32, font = font
             })
             |> Label2D.centered(true)
             |> Label2D.visible(false);
         let startButton = Button2D.init({
                 name = childName(Child.StartButton), pos = {x = 240.0f32, y = 540.0f32},
-                text = "Start", fontSize = 48.0f32
+                text = "Start", fontSize = 48.0f32, font = font
             });
         let messageTimer = Timer2D.init({
             name = childName(Child.MessageTimer), waitTime = 2.0f32, oneShot = true

@@ -74,8 +74,8 @@ mod MainScene {
     pub def isReadyToStart(scene: SceneTree.Node): Bool =
         HUDScene.isStartButtonVisible(scene)
 
-    pub def newGame(state: Game.GameState): Game.GameState \ Game.Audio =
-        Game.Audio.playAudio("music");
+    pub def newGame(state: Game.GameState): Game.GameState \ Engine.Audio =
+        Engine.Audio.playAudio("music");
         {scene = state#scene
             |> removeAllMobs
             |> PlayerScene.startPlayer(startPos())
@@ -87,9 +87,9 @@ mod MainScene {
     // Game Over
     // ========================================================================
 
-    pub def gameOverState(state: Game.GameState): Game.GameState \ Game.Audio =
-        Game.Audio.stopAudio("music");
-        Game.Audio.playAudio("death");
+    pub def gameOverState(state: Game.GameState): Game.GameState \ Engine.Audio =
+        Engine.Audio.stopAudio("music");
+        Engine.Audio.playAudio("death");
         {scene = state#scene
             |> SceneTree.stopTimer(childName(Child.ScoreTimer))
             |> SceneTree.stopTimer(childName(Child.MobTimer))
@@ -101,7 +101,7 @@ mod MainScene {
     // Per-frame Step
     // ========================================================================
 
-    pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ {Math.Random, Game.Audio, Game.Mouse} =
+    pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ {Math.Random, Engine.Audio, Engine.Mouse} =
         let screenSize = {x = screenW(), y = screenH()};
         let config: SceneTree.PhysicsConfig = {
             screenSize = screenSize

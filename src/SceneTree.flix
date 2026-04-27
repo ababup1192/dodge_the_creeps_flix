@@ -3,7 +3,7 @@
 mod SceneTree {
     pub type alias SpriteData = {
         size = Vec2D.Vec2,
-        color = Game.Vec3,
+        color = Engine.Color,
         texture = String,
         visible = Bool,
         uvOffset = Vec2D.Vec2,
@@ -41,7 +41,7 @@ mod SceneTree {
 
     pub type alias AnimatedSpriteData = {
         size = Vec2D.Vec2,
-        color = Game.Vec3,
+        color = Engine.Color,
         visible = Bool,
         animations = Map[String, AnimationEntry],
         currentAnimation = String,
@@ -73,7 +73,7 @@ mod SceneTree {
         text = String,
         font = String,
         fontSize = Float32,
-        color = Game.Vec3,
+        color = Engine.Color,
         visible = Bool,
         centered = Bool,
         wrapWidth = Float32
@@ -83,7 +83,7 @@ mod SceneTree {
         text = String,
         font = String,
         fontSize = Float32,
-        color = Game.Vec3,
+        color = Engine.Color,
         visible = Bool
     }
 
@@ -1329,7 +1329,7 @@ mod SceneTree {
     // ========================================================================
 
     pub type alias TextDrawable = {
-        text = String, font = String, fontSize = Float32, color = Game.Vec3,
+        text = String, font = String, fontSize = Float32, color = Engine.Color,
         position = Vec2D.Vec2, centered = Bool, isButton = Bool, nodeName = String,
         wrapWidth = Float32
     }
@@ -1354,10 +1354,10 @@ mod SceneTree {
                 List.flatMap(child -> collectTextDrawables(child, globalPos), children)
         }
 
-    pub def processButtonClicks(root: Node): Node \ {OnButtonPressed, Game.Mouse} =
-        let clicked = Game.Mouse.isMousePressed();
+    pub def processButtonClicks(root: Node): Node \ {OnButtonPressed, Engine.Mouse} =
+        let clicked = Engine.Mouse.isMousePressed();
         if (clicked) {
-            let mousePos: Vec2D.Vec2 = {x = Game.Mouse.getMouseX(), y = Game.Mouse.getMouseY()};
+            let mousePos: Vec2D.Vec2 = {x = Engine.Mouse.getMouseX(), y = Engine.Mouse.getMouseY()};
             checkButtonClicks(mousePos, root);
             root
         } else root

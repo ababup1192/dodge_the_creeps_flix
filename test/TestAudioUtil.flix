@@ -97,11 +97,11 @@ def testFindDataChunkNotFound(): Unit \ Assert =
 // Audio effect call order (MainScene integration)
 // ========================================================================
 
-def recordAudio(f: Unit -> a \ Game.Audio): (a, List[String]) =
+def recordAudio(f: Unit -> a \ Engine.Audio): (a, List[String]) =
     run {
         let r = f();
         (r, Nil)
-    } with handler Game.Audio {
+    } with handler Engine.Audio {
         def playAudio(name, k) =
             let (r, rest) = k(());
             (r, "play:" ++ name :: rest)
@@ -120,7 +120,7 @@ def testNewGamePlaysMusic(): Unit \ Assert =
 def testGameOverStopsMusciThenPlaysDeath(): Unit \ Assert =
     let state = Game.initGame(0, 0);
     let active = run { MainScene.newGame(state) }
-        with handler Game.Audio {
+        with handler Engine.Audio {
             def playAudio(_name, k) = k(())
             def stopAudio(_name, k) = k(())
         };

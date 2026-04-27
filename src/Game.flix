@@ -1,36 +1,11 @@
-// Game module — types, effects, and game logic for Dodge the Creeps
+// Game module — game-specific logic for Dodge the Creeps
 
 mod Game {
-    pub type alias Vec3 = {r = Float32, g = Float32, b = Float32}
-
     pub type alias GameState = {
         scene      = SceneTree.Node,
         score      = Int32,
         mobCounter = Int32,
         gameOver   = Bool
-    }
-
-    pub type alias TextureRegistry = Map[String, Int32]
-
-    pub eff Game {
-        def getInitialState(): GameState
-        def render(scene: SceneTree.Node): Unit
-        def shouldClose(): Bool
-        def getDeltaTime(): Float32
-        def isKeyPressed(keyCode: Int32): Bool
-    }
-
-    // Mouse input — separate effect to avoid handler definition limit
-    pub eff Mouse {
-        def isMousePressed(): Bool
-        def getMouseX(): Float32
-        def getMouseY(): Float32
-    }
-
-    // Audio — BGM and sound effects
-    pub eff Audio {
-        def playAudio(name: String): Unit
-        def stopAudio(name: String): Unit
     }
 
     // ========================================================================
@@ -40,18 +15,15 @@ mod Game {
     pub def screenWidth(): Int32 = 480
     pub def screenHeight(): Int32 = 720
 
-    // WASD keys
-    pub def keyW(): Int32 = 87
-    pub def keyA(): Int32 = 65
-    pub def keyS(): Int32 = 83
-    pub def keyD(): Int32 = 68
-    // Arrow keys
-    pub def keyUp(): Int32 = 265
-    pub def keyDown(): Int32 = 264
-    pub def keyLeft(): Int32 = 263
-    pub def keyRight(): Int32 = 262
-    // Enter key
-    pub def keyEnter(): Int32 = 257
+    pub def keyW(): Engine.Key = Engine.Key.W
+    pub def keyA(): Engine.Key = Engine.Key.A
+    pub def keyS(): Engine.Key = Engine.Key.S
+    pub def keyD(): Engine.Key = Engine.Key.D
+    pub def keyUp(): Engine.Key = Engine.Key.Up
+    pub def keyDown(): Engine.Key = Engine.Key.Down
+    pub def keyLeft(): Engine.Key = Engine.Key.Left
+    pub def keyRight(): Engine.Key = Engine.Key.Right
+    pub def keyEnter(): Engine.Key = Engine.Key.Enter
 
     // ========================================================================
     // Font
@@ -66,28 +38,40 @@ mod Game {
     // Texture Manifest
     // ========================================================================
 
-    pub def textureManifest(): List[(String, String, Bool)] =
-        ("playerGrey_walk1", "textures/playerGrey_walk1.png", true) ::
-        ("playerGrey_walk2", "textures/playerGrey_walk2.png", true) ::
-        ("playerGrey_up1", "textures/playerGrey_up1.png", true) ::
-        ("playerGrey_up2", "textures/playerGrey_up2.png", true) ::
-        ("enemyFlyingAlt_1", "textures/enemyFlyingAlt_1.png", true) ::
-        ("enemyFlyingAlt_2", "textures/enemyFlyingAlt_2.png", true) ::
-        ("enemySwimming_1", "textures/enemySwimming_1.png", true) ::
-        ("enemySwimming_2", "textures/enemySwimming_2.png", true) ::
-        ("enemyWalking_1", "textures/enemyWalking_1.png", true) ::
-        ("enemyWalking_2", "textures/enemyWalking_2.png", true) ::
+    pub def textureManifest(): List[Engine.TextureEntry] =
+        {name = "playerGrey_walk1", path = "textures/playerGrey_walk1.png", hasAlpha = true} ::
+        {name = "playerGrey_walk2", path = "textures/playerGrey_walk2.png", hasAlpha = true} ::
+        {name = "playerGrey_up1", path = "textures/playerGrey_up1.png", hasAlpha = true} ::
+        {name = "playerGrey_up2", path = "textures/playerGrey_up2.png", hasAlpha = true} ::
+        {name = "enemyFlyingAlt_1", path = "textures/enemyFlyingAlt_1.png", hasAlpha = true} ::
+        {name = "enemyFlyingAlt_2", path = "textures/enemyFlyingAlt_2.png", hasAlpha = true} ::
+        {name = "enemySwimming_1", path = "textures/enemySwimming_1.png", hasAlpha = true} ::
+        {name = "enemySwimming_2", path = "textures/enemySwimming_2.png", hasAlpha = true} ::
+        {name = "enemyWalking_1", path = "textures/enemyWalking_1.png", hasAlpha = true} ::
+        {name = "enemyWalking_2", path = "textures/enemyWalking_2.png", hasAlpha = true} ::
         Nil
 
     // ========================================================================
     // Audio Manifest
     // ========================================================================
 
-    /// (名前, ファイルパス, ループ再生するか)
-    pub def audioManifest(): List[(String, String, Bool)] =
-        ("music", "sounds/House In a Forest Loop.ogg", true) ::
-        ("death", "sounds/gameover.wav", false) ::
+    pub def audioManifest(): List[Engine.AudioEntry] =
+        {name = "music", path = "sounds/House In a Forest Loop.ogg", looping = true} ::
+        {name = "death", path = "sounds/gameover.wav", looping = false} ::
         Nil
+
+    // ========================================================================
+    // Engine Config
+    // ========================================================================
+
+    pub def engineConfig(): Engine.EngineConfig = {
+        screenWidth = screenWidth(),
+        screenHeight = screenHeight(),
+        title = "Dodge the Creeps!",
+        textureManifest = textureManifest(),
+        audioManifest = audioManifest(),
+        fontPath = defaultFont()
+    }
 
     // ========================================================================
     // Game Initialization
@@ -101,16 +85,16 @@ mod Game {
     // Game Loop
     // ========================================================================
 
-    pub def startGame(): GameState \ {Game, Mouse, Audio, Math.Random} =
-        let state = Game.getInitialState();
+    pub def startGame(): GameState \ {Engine.Game, Engine.Mouse, Engine.Audio, Math.Random} =
+        let state = initGame(0, 0);
         runLoop(state)
 
     @Tailrec
-    def runLoop(state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
-        if (Game.shouldClose()) state
+    def runLoop(state: GameState): GameState \ {Engine.Game, Engine.Mouse, Engine.Audio, Math.Random} =
+        if (Engine.Game.shouldClose()) state
         else {
             let newState = updateGame(state);
-            Game.render(newState#scene);
+            Engine.Game.render(newState#scene);
             runLoop(newState)
         }
 
@@ -118,10 +102,10 @@ mod Game {
     // Game Logic — per-frame update
     // ========================================================================
 
-    pub def updateGame(state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
+    pub def updateGame(state: GameState): GameState \ {Engine.Game, Engine.Mouse, Engine.Audio, Math.Random} =
         (if (not state#gameOver) {scene = processInput(state#scene) | state} else state)
-            |> MainScene.stepFrame(Game.getDeltaTime())
-            |> (st -> if (st#gameOver and Game.isKeyPressed(keyEnter()) and MainScene.isReadyToStart(st#scene))
+            |> MainScene.stepFrame(Engine.Game.getDeltaTime())
+            |> (st -> if (st#gameOver and Engine.Game.isKeyPressed(keyEnter()) and MainScene.isReadyToStart(st#scene))
                           MainScene.newGame(st)
                       else st)
 
@@ -129,14 +113,14 @@ mod Game {
     // Input Processing
     // ========================================================================
 
-    def readInputDirection(): Vec2D.Vec2 \ Game =
-        let x = (if (Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight())) 1.0f32 else 0.0f32)
-               - (if (Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft()))  1.0f32 else 0.0f32);
-        let y = (if (Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown()))  1.0f32 else 0.0f32)
-               - (if (Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp()))   1.0f32 else 0.0f32);
+    def readInputDirection(): Vec2D.Vec2 \ Engine.Game =
+        let x = (if (Engine.Game.isKeyPressed(keyD()) or Engine.Game.isKeyPressed(keyRight())) 1.0f32 else 0.0f32)
+               - (if (Engine.Game.isKeyPressed(keyA()) or Engine.Game.isKeyPressed(keyLeft()))  1.0f32 else 0.0f32);
+        let y = (if (Engine.Game.isKeyPressed(keyS()) or Engine.Game.isKeyPressed(keyDown()))  1.0f32 else 0.0f32)
+               - (if (Engine.Game.isKeyPressed(keyW()) or Engine.Game.isKeyPressed(keyUp()))   1.0f32 else 0.0f32);
         {x = x, y = y}
 
-    def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
+    def processInput(scene: SceneTree.Node): SceneTree.Node \ Engine.Game =
         MainScene.applyInput(readInputDirection(), scene)
 
 }

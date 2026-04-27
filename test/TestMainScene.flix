@@ -61,9 +61,9 @@ def testBuildInitialScenePlayerHidden(): Unit \ Assert =
 // newGame
 // ========================================================================
 
-def silentAudio(f: Unit -> a \ Game.Audio): a =
+def silentAudio(f: Unit -> a \ Engine.Audio): a =
     run { f() }
-    with handler Game.Audio {
+    with handler Engine.Audio {
         def playAudio(_name, k) = k(())
         def stopAudio(_name, k) = k(())
     }
