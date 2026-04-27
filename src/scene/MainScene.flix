@@ -94,23 +94,23 @@ mod MainScene {
             def timeout(timerName, k) =
                 let st = k(());
                 if (timerName == startTimerName()) {
-                    let s = st#scene
+                    let sc = st#scene
                         |> SceneTree.startTimer(mobTimerName())
                         |> SceneTree.startTimer(scoreTimerName())
                         |> HUDScene.hideMessage;
-                    {scene = s | st}
-                } else if (timerName == scoreTimerName()) {
+                    {scene = sc | st}
+                }
+                else if (timerName == scoreTimerName()) {
                     let newScore = st#score + 1;
-                    let s = HUDScene.updateScore(newScore, st#scene);
-                    {scene = s, score = newScore | st}
-                } else if (timerName == mobTimerName()) {
-                    spawnMob(st)
-                } else if (timerName == HUDScene.messageTimerName()) {
-                    if (st#gameOver) {
-                        let s = HUDScene.showStartButton(st#scene);
-                        {scene = s | st}
-                    } else st
-                } else st
+                    let sc = HUDScene.updateScore(newScore, st#scene);
+                    {scene = sc, score = newScore | st}
+                }
+                else if (timerName == mobTimerName()) { spawnMob(st) }
+                else if (timerName == HUDScene.messageTimerName()) {
+                    if (st#gameOver) {scene = HUDScene.showStartButton(st#scene) | st}
+                    else st
+                }
+                else st
         }
         with handler SceneTree.OnScreenExited {
             def screenExited(bodyName, k) =
