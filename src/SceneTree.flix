@@ -1292,6 +1292,14 @@ mod SceneTree {
                 List.flatMap(child -> collectTextDrawables(child, globalPos), children)
         }
 
+    pub def processButtonClicks(root: Node): Node \ {OnButtonPressed, Game.Mouse} =
+        let clicked = Game.Mouse.isMousePressed();
+        if (clicked) {
+            let mousePos: Vec2D.Vec2 = {x = Game.Mouse.getMouseX(), y = Game.Mouse.getMouseY()};
+            checkButtonClicks(mousePos, root);
+            root
+        } else root
+
     pub def checkButtonClicks(mousePos: Vec2D.Vec2, scene: Node): Unit \ OnButtonPressed =
         let textDrawables = collectTextDrawables(scene, Vec2D.zero());
         let buttons = List.filter(td -> td#isButton, textDrawables);

@@ -117,16 +117,11 @@ mod Game {
         let screenSize: Vec2D.Vec2 = {x = Int32.toFloat32(screenWidth()), y = Int32.toFloat32(screenHeight())};
         let config: SceneTree.PhysicsConfig = { screenSize = screenSize };
         run {
-            let s = SceneTree.stepAndCollide(state#scene, dt, config)
+            { scene = SceneTree.stepAndCollide(state#scene, dt, config)
                 |> SceneTree.stepTimers(dt)
                 |> SceneTree.processScreenNotifiers(screenSize)
-                |> SceneTree.stepAnimations(dt);
-            let clicked = Mouse.isMousePressed();
-            if (clicked) {
-                let mousePos: Vec2D.Vec2 = {x = Mouse.getMouseX(), y = Mouse.getMouseY()};
-                SceneTree.checkButtonClicks(mousePos, s)
-            } else ();
-            {scene = s | state}
+                |> SceneTree.stepAnimations(dt)
+                |> SceneTree.processButtonClicks | state} 
         }
         with handler SceneTree.OnCollision {
             def bodyEntered(_nodeName, _selfPos, _body, k) = k(())
