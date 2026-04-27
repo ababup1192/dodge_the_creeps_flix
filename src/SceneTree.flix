@@ -183,6 +183,10 @@ mod SceneTree {
         def timeout(timerName: String): Unit
     }
 
+    pub eff OnButtonPressed {
+        def buttonPressed(buttonName: String): Unit
+    }
+
     type alias RigidBodyInfo = {
         name = String,
         node = Node,
@@ -1287,6 +1291,20 @@ mod SceneTree {
             case _ =>
                 List.flatMap(child -> collectTextDrawables(child, globalPos), children)
         }
+
+    pub def checkButtonClicks(mousePos: Vec2D.Vec2, scene: Node): Unit \ OnButtonPressed =
+        let textDrawables = collectTextDrawables(scene, Vec2D.zero());
+        let buttons = List.filter(td -> td#isButton, textDrawables);
+        List.forEach(td -> {
+            let halfW = td#fontSize * 3.0f32;
+            let halfH = td#fontSize * 0.6f32;
+            let bx = td#position#x;
+            let by = td#position#y;
+            if (mousePos#x >= bx - halfW and mousePos#x <= bx + halfW and
+                mousePos#y >= by - halfH and mousePos#y <= by + halfH)
+                OnButtonPressed.buttonPressed(td#nodeName)
+            else ()
+        }, buttons)
 
     pub def updateLabel(name: String, f: LabelData -> LabelData, root: Node): Node =
         mapNode(name, node -> match nodeKind(node) {

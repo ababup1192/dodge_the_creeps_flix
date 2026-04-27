@@ -116,11 +116,16 @@ mod Game {
     def updateGameOver(dt: Float32, state: GameState): GameState \ {Game, Mouse, Math.Random} =
         let screenSize: Vec2D.Vec2 = {x = Int32.toFloat32(screenWidth()), y = Int32.toFloat32(screenHeight())};
         let config: SceneTree.PhysicsConfig = { screenSize = screenSize };
-        let stepped = run {
+        run {
             let s = SceneTree.stepAndCollide(state#scene, dt, config)
                 |> SceneTree.stepTimers(dt)
                 |> SceneTree.processScreenNotifiers(screenSize)
                 |> SceneTree.stepAnimations(dt);
+            let clicked = Mouse.isMousePressed();
+            if (clicked) {
+                let mousePos: Vec2D.Vec2 = {x = Mouse.getMouseX(), y = Mouse.getMouseY()};
+                SceneTree.checkButtonClicks(mousePos, s)
+            } else ();
             {scene = s | state}
         }
         with handler SceneTree.OnCollision {
@@ -140,26 +145,14 @@ mod Game {
                 let st = k(());
                 {scene = SceneTree.filterChildren(MainScene.mobsName(),
                     child -> not (SceneTree.nodeName(child) == bodyName), st#scene) | st}
-        };
-        let clicked = Mouse.isMousePressed();
-        if (clicked) {
-            let mousePos: Vec2D.Vec2 = {x = Mouse.getMouseX(), y = Mouse.getMouseY()};
-            if (isButtonClicked(HUDScene.startButtonName(), mousePos, stepped#scene))
-                MainScene.newGame(stepped)
-            else stepped
-        } else stepped
-
-    def isButtonClicked(buttonName: String, mousePos: Vec2D.Vec2, scene: SceneTree.Node): Bool =
-        let textDrawables = SceneTree.collectTextDrawables(scene, Vec2D.zero());
-        let buttons = List.filter(td -> td#isButton and td#nodeName == buttonName, textDrawables);
-        List.exists(td -> {
-            let halfW = td#fontSize * 3.0f32;
-            let halfH = td#fontSize * 0.6f32;
-            let bx = td#position#x;
-            let by = td#position#y;
-            mousePos#x >= bx - halfW and mousePos#x <= bx + halfW and
-            mousePos#y >= by - halfH and mousePos#y <= by + halfH
-        }, buttons)
+        }
+        with handler SceneTree.OnButtonPressed {
+            def buttonPressed(buttonName, k) =
+                let st = k(());
+                if (buttonName == HUDScene.startButtonName())
+                    MainScene.newGame(st)
+                else st
+        }
 
     // ========================================================================
     // Input Processing
