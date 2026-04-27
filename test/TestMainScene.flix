@@ -28,19 +28,22 @@ def testMainSceneHasMobs(): Unit \ Assert =
 @Test
 def testNewGameScoreZero(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    Assert.assertEq(expected = 0, state#score)
+    let active = MainScene.newGame(state);
+    Assert.assertEq(expected = 0, active#score)
 
 @Test
 def testNewGamePlayerPosition(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    let pos = SceneTree.globalPosition(PlayerScene.playerName(), state#scene) |> Option.getWithDefault(Vec2D.zero());
+    let active = MainScene.newGame(state);
+    let pos = SceneTree.globalPosition(PlayerScene.playerName(), active#scene) |> Option.getWithDefault(Vec2D.zero());
     Assert.assertEq(expected = 240.0f32, pos#x);
     Assert.assertEq(expected = 450.0f32, pos#y)
 
 @Test
 def testNewGameStartTimerRunning(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    Assert.assertTrue(SceneTree.isTimerRunning(MainScene.startTimerName(), state#scene))
+    let active = MainScene.newGame(state);
+    Assert.assertTrue(SceneTree.isTimerRunning(MainScene.startTimerName(), active#scene))
 
 // ========================================================================
 // gameOverState
@@ -49,11 +52,12 @@ def testNewGameStartTimerRunning(): Unit \ Assert =
 @Test
 def testGameOverStopsTimers(): Unit \ Assert =
     let state = Game.initGame(0, 0);
+    let active = MainScene.newGame(state);
     // Simulate: start mob and score timers, then trigger game over
-    let running = {scene = state#scene
+    let running = {scene = active#scene
         |> SceneTree.startTimer(MainScene.mobTimerName())
         |> SceneTree.startTimer(MainScene.scoreTimerName())
-    | state};
+    | active};
     let over = MainScene.gameOverState(running);
     Assert.assertTrue(over#gameOver);
     Assert.assertFalse(SceneTree.isTimerRunning(MainScene.mobTimerName(), over#scene));

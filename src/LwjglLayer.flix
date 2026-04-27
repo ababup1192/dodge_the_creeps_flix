@@ -11,12 +11,18 @@ mod LwjglLayer {
     import org.lwjgl.opengl.GL20
     import org.lwjgl.opengl.GL30
     import org.lwjgl.stb.STBImage
+    import org.lwjgl.stb.STBTruetype
+    import org.lwjgl.stb.STBTTFontinfo
     import org.lwjgl.system.MemoryStack
     import org.lwjgl.system.MemoryUtil
-    import java.lang.Runtime
-    import java.lang.Thread
-
     import java.lang.System
+    import java.io.FileInputStream
+    import java.nio.ByteBuffer
+    import java.nio.FloatBuffer
+    import java.nio.file.Files
+    import java.nio.file.Paths
+
+    type alias GlyphEntry = TextLayout.GlyphMetrics
 
     // ============================================================================
     // Shader Sources (LearnOpenGL sprite shader)
@@ -43,6 +49,31 @@ mod LwjglLayer {
         "uniform vec3 spriteColor;\n" +
         "void main() {\n" +
         "    color = vec4(spriteColor, 1.0) * texture(image, TexCoords);\n" +
+        "}\n"
+
+    def textBatchVertexShaderSource(): String =
+        "#version 330 core\n" +
+        "layout (location = 0) in vec2 aPos;\n" +
+        "layout (location = 1) in vec2 aTexCoord;\n" +
+        "layout (location = 2) in vec3 aColor;\n" +
+        "out vec2 TexCoords;\n" +
+        "out vec3 vertColor;\n" +
+        "uniform mat4 projection;\n" +
+        "void main() {\n" +
+        "    TexCoords = aTexCoord;\n" +
+        "    vertColor = aColor;\n" +
+        "    gl_Position = projection * vec4(aPos, 0.0, 1.0);\n" +
+        "}\n"
+
+    def textBatchFragmentShaderSource(): String =
+        "#version 330 core\n" +
+        "in vec2 TexCoords;\n" +
+        "in vec3 vertColor;\n" +
+        "out vec4 color;\n" +
+        "uniform sampler2D image;\n" +
+        "void main() {\n" +
+        "    float alpha = texture(image, TexCoords).r;\n" +
+        "    color = vec4(vertColor, alpha);\n" +
         "}\n"
 
     // ============================================================================
@@ -150,6 +181,46 @@ mod LwjglLayer {
 
         (vao, vbo)
 
+    def initTextBatchRenderer(): (Int32, Int32) \ IO =
+        let tvao = GL30.glGenVertexArrays();
+        let tvbo = GL15.glGenBuffers();
+        GL30.glBindVertexArray(tvao);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, tvbo);
+        // Vertex format: vec2 pos, vec2 uv, vec3 color = 7 floats = 28 bytes
+        GL20.glEnableVertexAttribArray(0);
+        GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 28, 0i64);
+        GL20.glEnableVertexAttribArray(1);
+        GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, 28, 8i64);
+        GL20.glEnableVertexAttribArray(2);
+        GL20.glVertexAttribPointer(2, 3, GL11.GL_FLOAT, false, 28, 16i64);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        GL30.glBindVertexArray(0);
+        (tvao, tvbo)
+
+    def putTextQuad(buf: FloatBuffer, x0: Float32, y0: Float32, x1: Float32, y1: Float32,
+                    s0: Float32, t0: Float32, s1: Float32, t1: Float32,
+                    cr: Float32, cg: Float32, cb: Float32): Unit \ IO =
+        // Triangle 1: top-left, bottom-right, bottom-left
+        discard buf.put(x0); discard buf.put(y0);
+        discard buf.put(s0); discard buf.put(t0);
+        discard buf.put(cr); discard buf.put(cg); discard buf.put(cb);
+        discard buf.put(x1); discard buf.put(y1);
+        discard buf.put(s1); discard buf.put(t1);
+        discard buf.put(cr); discard buf.put(cg); discard buf.put(cb);
+        discard buf.put(x0); discard buf.put(y1);
+        discard buf.put(s0); discard buf.put(t1);
+        discard buf.put(cr); discard buf.put(cg); discard buf.put(cb);
+        // Triangle 2: top-left, top-right, bottom-right
+        discard buf.put(x0); discard buf.put(y0);
+        discard buf.put(s0); discard buf.put(t0);
+        discard buf.put(cr); discard buf.put(cg); discard buf.put(cb);
+        discard buf.put(x1); discard buf.put(y0);
+        discard buf.put(s1); discard buf.put(t0);
+        discard buf.put(cr); discard buf.put(cg); discard buf.put(cb);
+        discard buf.put(x1); discard buf.put(y1);
+        discard buf.put(s1); discard buf.put(t1);
+        discard buf.put(cr); discard buf.put(cg); discard buf.put(cb)
+
     def setProjectionMatrix(shader: Int32, width: Float32, height: Float32): Unit \ IO =
         GL20.glUseProgram(shader);
 
@@ -223,7 +294,8 @@ mod LwjglLayer {
     // Rendering (SceneTree-based, generic — no changes needed for new entities)
     // ============================================================================
 
-    def renderScene(scene: SceneTree.Node, registry: Game.TextureRegistry, shader: Int32, vao: Int32): Unit \ IO =
+    def renderScene(scene: SceneTree.Node, registry: Game.TextureRegistry, shader: Int32, vao: Int32,
+                    renderText: SceneTree.Node -> Unit \ IO): Unit \ IO =
         GL11.glClearColor(0.0f32, 0.0f32, 0.0f32, 1.0f32);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
 
@@ -243,13 +315,15 @@ mod LwjglLayer {
                 case Some(texId) => drawSprite(shader, texId, vao, globalPos, spriteData#size, spriteData#color, spriteData#uvOffset, spriteData#uvScale, rot)
                 case None => ()
             }
-        }, drawables)
+        }, drawables);
+
+        renderText(scene)
 
     // ============================================================================
     // LWJGL Handler for Game.Game effect
     // ============================================================================
 
-    pub def withLwjgl(f: Unit -> a \ ef): a \ ef - Game.Game + IO =
+    pub def withLwjgl(f: Unit -> a \ ef): a \ ef - Game.Game - Game.Mouse + IO =
         if (not GLFW.glfwInit()) {
             println("GLFW init failed");
             bug!("GLFW failed")
@@ -280,26 +354,194 @@ mod LwjglLayer {
         let shader = createShaderProgram(vertexShaderSource(), fragmentShaderSource());
         setProjectionMatrix(shader, Int32.toFloat32(Game.screenWidth()), Int32.toFloat32(Game.screenHeight()));
 
+        let textBatchShader = createShaderProgram(textBatchVertexShaderSource(), textBatchFragmentShaderSource());
+        let (textVao, textVbo) = initTextBatchRenderer();
+
         let (vao, _vbo) = initSpriteRenderer();
 
         println("Loading textures...");
         let registry = loadTextureRegistry(Game.textureManifest());
 
-        let timeHolder = Array#{System.nanoTime()} @ Static;
+        // Font initialization — dynamic glyph atlas
+        println("Loading fonts...");
+        let atlasW = 1024;
+        let atlasH = 1024;
+        let fontBakeSize = 48.0f32;
 
-        let result = run { f() } with handler Game.Game {
-            def getInitialState(_, k) = {
+        let fontBytes = Files.readAllBytes(Paths.get(Game.defaultFont()));
+        let fontBuf = MemoryUtil.memAlloc(Array.length(fontBytes));
+        discard fontBuf.put(fontBytes);
+        discard fontBuf.flip();
+
+        let fontInfo = STBTTFontinfo.create();
+        if (not STBTruetype.stbtt_InitFont(fontInfo, fontBuf)) {
+            bug!("Failed to init font")
+        } else ();
+        let fontScale = STBTruetype.stbtt_ScaleForPixelHeight(fontInfo, fontBakeSize);
+
+        // Create empty atlas texture
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+        let emptyAtlasBuf = MemoryUtil.memCalloc(atlasW * atlasH);
+        let fontTexId = GL11.glGenTextures();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, fontTexId);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RED, atlasW, atlasH, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, emptyAtlasBuf);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        MemoryUtil.memFree(emptyAtlasBuf);
+
+        // Glyph cache + atlas cursor (mutable state)
+        let emptyGlyphMap: Map[Int32, GlyphEntry] = Map.empty();
+        let glyphCacheRef = Array#{emptyGlyphMap} @ Static;
+        let atlasCursor = Array#{0, 0, 0} @ Static;
+        let glyphTmpBuf = MemoryUtil.memAlloc(256 * 256);
+
+        // Glyph lookup/cache: renders glyph on first use, caches in atlas
+        let getGlyph = (cp: Int32) -> {
+            let cache = Array.get(0, glyphCacheRef);
+            match Map.get(cp, cache) {
+                case Some(entry) => entry
+                case None =>
+                    let metStack = MemoryStack.stackPush();
+                    let bx0 = metStack.mallocInt(1);
+                    let by0 = metStack.mallocInt(1);
+                    let bx1 = metStack.mallocInt(1);
+                    let by1 = metStack.mallocInt(1);
+                    STBTruetype.stbtt_GetCodepointBitmapBox(fontInfo, cp, fontScale, fontScale, bx0, by0, bx1, by1);
+                    let gwi = bx1.get(0) - bx0.get(0);
+                    let ghi = by1.get(0) - by0.get(0);
+                    let xOff = Int32.toFloat32(bx0.get(0));
+                    let yOff = Int32.toFloat32(by0.get(0));
+                    let advBuf = metStack.mallocInt(1);
+                    let lsbBuf = metStack.mallocInt(1);
+                    STBTruetype.stbtt_GetCodepointHMetrics(fontInfo, cp, advBuf, lsbBuf);
+                    let adv = Int32.toFloat32(advBuf.get(0)) * fontScale;
+                    discard MemoryStack.stackPop();
+                    if (gwi > 0 and ghi > 0) {
+                        let cx = Array.get(0, atlasCursor);
+                        let cy = Array.get(1, atlasCursor);
+                        let rowH = Array.get(2, atlasCursor);
+                        let (px, py, rh) = if (cx + gwi > atlasW) (0, cy + rowH + 1, 0) else (cx, cy, rowH);
+                        discard glyphTmpBuf.clear();
+                        STBTruetype.stbtt_MakeCodepointBitmap(fontInfo, glyphTmpBuf, gwi, ghi, gwi, fontScale, fontScale, cp);
+                        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, px, py, gwi, ghi, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, glyphTmpBuf);
+                        let s0 = Int32.toFloat32(px) / Int32.toFloat32(atlasW);
+                        let t0 = Int32.toFloat32(py) / Int32.toFloat32(atlasH);
+                        let s1 = Int32.toFloat32(px + gwi) / Int32.toFloat32(atlasW);
+                        let t1 = Int32.toFloat32(py + ghi) / Int32.toFloat32(atlasH);
+                        let entry: GlyphEntry = {
+                            s0 = s0, t0 = t0, s1 = s1, t1 = t1,
+                            xOff = xOff, yOff = yOff,
+                            glyphW = Int32.toFloat32(gwi), glyphH = Int32.toFloat32(ghi),
+                            advance = adv
+                        };
+                        Array.put(px + gwi + 1, 0, atlasCursor);
+                        Array.put(py, 1, atlasCursor);
+                        Array.put(Int32.max(rh, ghi), 2, atlasCursor);
+                        Array.put(Map.insert(cp, entry, cache), 0, glyphCacheRef);
+                        entry
+                    } else {
+                        let entry: GlyphEntry = {
+                            s0 = 0.0f32, t0 = 0.0f32, s1 = 0.0f32, t1 = 0.0f32,
+                            xOff = 0.0f32, yOff = 0.0f32, glyphW = 0.0f32, glyphH = 0.0f32,
+                            advance = adv
+                        };
+                        Array.put(Map.insert(cp, entry, cache), 0, glyphCacheRef);
+                        entry
+                    }
+            }
+        };
+        println("  ${Game.defaultFont()} loaded (dynamic atlas ${atlasW}x${atlasH})");
+
+        // Text drawing closure — batched rendering with dynamic glyph atlas
+        let maxTextChars = 16384;
+        let textVertBuf = MemoryUtil.memAllocFloat(maxTextChars * 42);
+        let drawTextOnScreen = (scene: SceneTree.Node) -> {
+            let scrW = Int32.toFloat32(Game.screenWidth());
+            let scrH = Int32.toFloat32(Game.screenHeight());
+            setProjectionMatrix(textBatchShader, scrW, scrH);
+            let textDrawables = SceneTree.collectTextDrawables(scene, Vec2D.zero());
+            // Bind atlas texture (needed for both caching new glyphs and drawing)
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, fontTexId);
+            discard textVertBuf.clear();
+            List.forEach(td -> {
+                let scale = td#fontSize / fontBakeSize;
+                let chars = String.toList(td#text);
+                let lineH = fontBakeSize * TextLayout.lineHeightMultiplier();
+                // Phase 1: collect glyph data (caches new glyphs as side effect)
+                let glyphData = List.map(ch -> {
+                    let g = getGlyph(TextLayout.charToCodePoint(ch));
+                    (g#advance, g)
+                }, chars);
+                let advances = List.map(p -> fst(p), glyphData);
+                // Phase 2: compute layout positions (pure)
+                let positions = TextLayout.layoutPositions(advances, td#wrapWidth, scale, lineH);
+                let offsetX = if (td#centered and td#wrapWidth <= 0.0f32)
+                    TextLayout.centerOffset(TextLayout.totalAdvance(advances), scale)
+                else 0.0f32;
+                // Phase 3: emit quads using layout positions
+                List.forEach(match ((_, g), penPos) -> {
+                    if (g#glyphW > 0.0f32 and textVertBuf.remaining() >= 42) {
+                        let q = TextLayout.glyphQuadBounds(penPos, g, scale, td#position, offsetX);
+                        putTextQuad(textVertBuf, q#x0, q#y0, q#x1, q#y1,
+                            g#s0, g#t0, g#s1, g#t1,
+                            td#color#r, td#color#g, td#color#b)
+                    } else ()
+                }, List.zip(glyphData, positions))
+            }, textDrawables);
+            let totalFloats = textVertBuf.position();
+            if (totalFloats > 0) {
+                discard textVertBuf.flip();
+                GL20.glUseProgram(textBatchShader);
+                GL30.glBindVertexArray(textVao);
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, textVbo);
+                GL15.glBufferData(GL15.GL_ARRAY_BUFFER, textVertBuf, GL15.GL_DYNAMIC_DRAW);
+                GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, totalFloats / 7);
+                GL30.glBindVertexArray(0)
+            } else ()
+        };
+
+        let timeHolder = Array#{System.nanoTime()} @ Static;
+        let mousePrevHolder = Array#{false} @ Static;
+        // Store mouse position as Float32 — updated each frame in shouldClose
+        let mousePosHolder = Array#{0.0f32, 0.0f32} @ Static;
+        // Allocate DoubleBuffers once for glfwGetCursorPos
+        let cursorXBuf = MemoryUtil.memAllocDouble(1);
+        let cursorYBuf = MemoryUtil.memAllocDouble(1);
+
+        let result = run {
+            f()
+        } with handler Game.Mouse {
+            def isMousePressed(k) = {
+                let pressed = GLFW.glfwGetMouseButton(window, 0) == 1;
+                let wasPrev = Array.get(0, mousePrevHolder);
+                Array.put(pressed, 0, mousePrevHolder);
+                k(pressed and not wasPrev)
+            }
+            def getMouseX(k) = {
+                k(Array.get(0, mousePosHolder))
+            }
+            def getMouseY(k) = {
+                k(Array.get(1, mousePosHolder))
+            }
+        } with handler Game.Game {
+            def getInitialState(k) = {
                 let state = Game.initGame(4, 4);
                 println("Game ready!");
                 k(state)
             }
             def render(scene, k) = {
-                renderScene(scene, registry, shader, vao);
+                renderScene(scene, registry, shader, vao, drawTextOnScreen);
                 GLFW.glfwSwapBuffers(window);
                 k(())
             }
-            def shouldClose(_, k) = {
+            def shouldClose(k) = {
                 GLFW.glfwPollEvents();
+                GLFW.nglfwGetCursorPos(window, MemoryUtil.memAddress(cursorXBuf), MemoryUtil.memAddress(cursorYBuf));
+                Array.put(Float64.truncateToFloat32(cursorXBuf.get(0)), 0, mousePosHolder);
+                Array.put(Float64.truncateToFloat32(cursorYBuf.get(0)), 1, mousePosHolder);
+                discard cursorXBuf.rewind();
+                discard cursorYBuf.rewind();
                 let escPressed = GLFW.glfwGetKey(window, 256) == 1;
                 let windowClosing = GLFW.glfwWindowShouldClose(window);
                 if (escPressed or windowClosing) {
@@ -309,7 +551,7 @@ mod LwjglLayer {
                     k(false)
                 }
             }
-            def getDeltaTime(_, k) = {
+            def getDeltaTime(k) = {
                 let currentTime = System.nanoTime();
                 let prev = Array.get(0, timeHolder);
                 Array.put(currentTime, 0, timeHolder);

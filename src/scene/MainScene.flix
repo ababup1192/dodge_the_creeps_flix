@@ -35,8 +35,9 @@ mod MainScene {
         let startTimer = Timer2D.init({name = startTimerName(), waitTime = 2.0f32, oneShot = true});
         let startPosition = Marker2D.init({name = startPositionName(), pos = startPos()});
         let mobs = SceneTree.node2D(mobsName(), Vec2D.zero(), Nil);
+        let hud = HUDScene.buildHUD();
         SceneTree.node2D(rootName(), Vec2D.zero(),
-            player :: mobs :: mobTimer :: scoreTimer :: startTimer :: startPosition :: Nil)
+            player :: mobs :: mobTimer :: scoreTimer :: startTimer :: startPosition :: hud :: Nil)
 
     // ========================================================================
     // New Game
@@ -46,7 +47,10 @@ mod MainScene {
         let scene0 = state#scene
             |> removeAllMobs
             |> PlayerScene.startPlayer(startPos())
-            |> SceneTree.startTimer(startTimerName());
+            |> SceneTree.startTimer(startTimerName())
+            |> HUDScene.hideStartButton
+            |> HUDScene.showMessage("Get Ready")
+            |> HUDScene.updateScore(0);
         {scene = scene0, score = 0, mobCounter = 0, gameOver = false}
 
     // ========================================================================
@@ -57,7 +61,8 @@ mod MainScene {
         let scene0 = state#scene
             |> SceneTree.stopTimer(scoreTimerName())
             |> SceneTree.stopTimer(mobTimerName())
-            |> PlayerScene.hidePlayer;
+            |> PlayerScene.hidePlayer
+            |> HUDScene.showGameOver;
         {scene = scene0, gameOver = true | state}
 
     // ========================================================================
@@ -91,12 +96,20 @@ mod MainScene {
                 if (timerName == startTimerName()) {
                     let s = st#scene
                         |> SceneTree.startTimer(mobTimerName())
-                        |> SceneTree.startTimer(scoreTimerName());
+                        |> SceneTree.startTimer(scoreTimerName())
+                        |> HUDScene.hideMessage;
                     {scene = s | st}
                 } else if (timerName == scoreTimerName()) {
-                    {score = st#score + 1 | st}
+                    let newScore = st#score + 1;
+                    let s = HUDScene.updateScore(newScore, st#scene);
+                    {scene = s, score = newScore | st}
                 } else if (timerName == mobTimerName()) {
                     spawnMob(st)
+                } else if (timerName == HUDScene.messageTimerName()) {
+                    if (st#gameOver) {
+                        let s = HUDScene.showStartButton(st#scene);
+                        {scene = s | st}
+                    } else st
                 } else st
         }
         with handler SceneTree.OnScreenExited {

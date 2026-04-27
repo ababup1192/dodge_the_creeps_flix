@@ -69,6 +69,24 @@ mod SceneTree {
 
     pub type alias PathFollowData = { progressRatio = Float32 }
 
+    pub type alias LabelData = {
+        text = String,
+        font = String,
+        fontSize = Float32,
+        color = Game.Vec3,
+        visible = Bool,
+        centered = Bool,
+        wrapWidth = Float32
+    }
+
+    pub type alias ButtonData = {
+        text = String,
+        font = String,
+        fontSize = Float32,
+        color = Game.Vec3,
+        visible = Bool
+    }
+
     pub enum NodeKind {
         case Plain
         case Sprite(SpriteData)
@@ -86,6 +104,9 @@ mod SceneTree {
         case Marker
         case Path(PathData)
         case PathFollow(PathFollowData)
+        case Label(LabelData)
+        case Button(ButtonData)
+        case CanvasLayer
     }
 
     pub enum Node {
@@ -220,6 +241,15 @@ mod SceneTree {
 
     pub def pathFollow2D(name: String, pfd: PathFollowData): Node =
         Node.MkNode(name, Vec2D.zero(), NodeKind.PathFollow(pfd), Nil)
+
+    pub def label2D(name: String, pos: Vec2D.Vec2, ld: LabelData): Node =
+        Node.MkNode(name, pos, NodeKind.Label(ld), Nil)
+
+    pub def button2D(name: String, pos: Vec2D.Vec2, bd: ButtonData): Node =
+        Node.MkNode(name, pos, NodeKind.Button(bd), Nil)
+
+    pub def canvasLayer(name: String, children: List[Node]): Node =
+        Node.MkNode(name, Vec2D.zero(), NodeKind.CanvasLayer, children)
 
     // ========================================================================
     // Basic Helpers
@@ -553,6 +583,8 @@ mod SceneTree {
             case NodeKind.Timer(_) => Nil
             case NodeKind.Marker => Nil
             case NodeKind.PathFollow(_) => Nil
+            case NodeKind.Label(_) => Nil
+            case NodeKind.Button(_) => Nil
             case _ =>
                 List.flatMap(child -> collectDrawablesHelper(child, globalPos, parentRot), children)
         }
@@ -665,6 +697,10 @@ mod SceneTree {
             case NodeKind.Path(_) =>
                 List.flatMap(child -> collectBodiesWithGroup(child, globalPos, group), children)
             case NodeKind.PathFollow(_) => Nil
+            case NodeKind.Label(_) => Nil
+            case NodeKind.Button(_) => Nil
+            case NodeKind.CanvasLayer =>
+                List.flatMap(child -> collectBodiesWithGroup(child, globalPos, group), children)
         }
 
     // ========================================================================
@@ -1071,6 +1107,8 @@ mod SceneTree {
                 Node.MkNode(name, newPos, kind, children)
             case NodeKind.Plain =>
                 Node.MkNode(name, pos, kind, List.map(child -> physicsStepNode(child, dt, config), children))
+            case NodeKind.CanvasLayer =>
+                Node.MkNode(name, pos, kind, List.map(child -> physicsStepNode(child, dt, config), children))
             case _ => node
         }
 
@@ -1114,6 +1152,8 @@ mod SceneTree {
                         Node.MkNode(name, pos, NodeKind.Timer({elapsed = newElapsed | td}), children)
                     }
                 } else root
+            case NodeKind.CanvasLayer =>
+                Node.MkNode(name, pos, kind, List.map(child -> stepTimers(dt, child), children))
             case _ =>
                 Node.MkNode(name, pos, kind, List.map(child -> stepTimers(dt, child), children))
         }
@@ -1217,4 +1257,50 @@ mod SceneTree {
                 else None
             , areaInfos)
         , rigidInfos)
+
+    // ========================================================================
+    // Text / UI: collectTextDrawables
+    // ========================================================================
+
+    pub type alias TextDrawable = {
+        text = String, font = String, fontSize = Float32, color = Game.Vec3,
+        position = Vec2D.Vec2, centered = Bool, isButton = Bool, nodeName = String,
+        wrapWidth = Float32
+    }
+
+    pub def collectTextDrawables(node: Node, parentPos: Vec2D.Vec2): List[TextDrawable] =
+        let Node.MkNode(name, pos, kind, children) = node;
+        let globalPos = Vec2D.add(parentPos, pos);
+        match kind {
+            case NodeKind.Label(ld) =>
+                if (ld#visible)
+                    {text = ld#text, font = ld#font, fontSize = ld#fontSize, color = ld#color,
+                     position = globalPos, centered = ld#centered, isButton = false, nodeName = name,
+                     wrapWidth = ld#wrapWidth} :: Nil
+                else Nil
+            case NodeKind.Button(bd) =>
+                if (bd#visible)
+                    {text = bd#text, font = bd#font, fontSize = bd#fontSize, color = bd#color,
+                     position = globalPos, centered = true, isButton = true, nodeName = name,
+                     wrapWidth = 0.0f32} :: Nil
+                else Nil
+            case _ =>
+                List.flatMap(child -> collectTextDrawables(child, globalPos), children)
+        }
+
+    pub def updateLabel(name: String, f: LabelData -> LabelData, root: Node): Node =
+        mapNode(name, node -> match nodeKind(node) {
+            case NodeKind.Label(ld) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Label(f(ld)), ch)
+            case _ => node
+        }, root)
+
+    pub def updateButton(name: String, f: ButtonData -> ButtonData, root: Node): Node =
+        mapNode(name, node -> match nodeKind(node) {
+            case NodeKind.Button(bd) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Button(f(bd)), ch)
+            case _ => node
+        }, root)
 }

@@ -362,3 +362,108 @@ mod PathFollow2D {
             case _ => node
         }
 }
+
+// ========================================================================
+// Label2D
+// ========================================================================
+
+mod Label2D {
+    pub def init(req: {name = String, pos = Vec2D.Vec2, text = String, fontSize = Float32}): SceneTree.Node =
+        SceneTree.label2D(req#name, req#pos, {
+            text = req#text,
+            font = Game.defaultFont(),
+            fontSize = req#fontSize,
+            color = {r = 1.0f32, g = 1.0f32, b = 1.0f32},
+            visible = true,
+            centered = false,
+            wrapWidth = 0.0f32
+        })
+
+    pub def text(v: String, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Label(ld) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Label({text = v | ld}), ch)
+            case _ => node
+        }
+
+    pub def visible(v: Bool, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Label(ld) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Label({visible = v | ld}), ch)
+            case _ => node
+        }
+
+    pub def centered(v: Bool, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Label(ld) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Label({centered = v | ld}), ch)
+            case _ => node
+        }
+
+    pub def font(v: String, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Label(ld) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Label({font = v | ld}), ch)
+            case _ => node
+        }
+
+    pub def color(v: Game.Vec3, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Label(ld) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Label({color = v | ld}), ch)
+            case _ => node
+        }
+
+    pub def wrapWidth(v: Float32, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Label(ld) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Label({wrapWidth = v | ld}), ch)
+            case _ => node
+        }
+}
+
+// ========================================================================
+// Button2D
+// ========================================================================
+
+mod Button2D {
+    pub def init(req: {name = String, pos = Vec2D.Vec2, text = String, fontSize = Float32}): SceneTree.Node =
+        SceneTree.button2D(req#name, req#pos, {
+            text = req#text,
+            font = Game.defaultFont(),
+            fontSize = req#fontSize,
+            color = {r = 1.0f32, g = 1.0f32, b = 1.0f32},
+            visible = false
+        })
+
+    pub def text(v: String, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Button(bd) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Button({text = v | bd}), ch)
+            case _ => node
+        }
+
+    pub def visible(v: Bool, node: SceneTree.Node): SceneTree.Node =
+        let SceneTree.Node.MkNode(n, p, kind, ch) = node;
+        match kind {
+            case SceneTree.NodeKind.Button(bd) =>
+                SceneTree.Node.MkNode(n, p, SceneTree.NodeKind.Button({visible = v | bd}), ch)
+            case _ => node
+        }
+}
+
+// ========================================================================
+// CanvasLayer2D
+// ========================================================================
+
+mod CanvasLayer2D {
+    pub def init(req: {name = String, children = List[SceneTree.Node]}): SceneTree.Node =
+        SceneTree.canvasLayer(req#name, req#children)
+}
