@@ -95,11 +95,10 @@ mod Game {
     // ========================================================================
 
     pub def initGame(_playerRow: Int32, _playerCol: Int32): GameState =
-        let scene = MainScene.buildInitialScene();
-        let scene1 = scene
+        let scene = MainScene.buildInitialScene()
             |> PlayerScene.hidePlayer
             |> HUDScene.showStartButton;
-        {scene = scene1, score = 0, mobCounter = 0, gameOver = true}
+        {scene = scene, score = 0, mobCounter = 0, gameOver = true}
 
     // ========================================================================
     // Game Loop
@@ -124,73 +123,26 @@ mod Game {
 
     pub def updateGame(state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
         let dt = Game.getDeltaTime();
-        if (state#gameOver) {
-            updateGameOver(dt, state)
-        } else {
-            let sceneWithInput = state#scene |> processInput;
-            MainScene.stepFrame(dt, {scene = sceneWithInput | state})
-        }
-
-    def updateGameOver(dt: Float32, state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
-        let screenSize: Vec2D.Vec2 = {x = Int32.toFloat32(screenWidth()), y = Int32.toFloat32(screenHeight())};
-        let config: SceneTree.PhysicsConfig = { screenSize = screenSize };
-        let st0 = run {
-            { scene = SceneTree.stepAndCollide(state#scene, dt, config)
-                |> SceneTree.stepTimers(dt)
-                |> SceneTree.processScreenNotifiers(screenSize)
-                |> SceneTree.stepAnimations(dt)
-                |> SceneTree.processButtonClicks | state}
-        }
-        with handler SceneTree.OnCollision {
-            def bodyEntered(_nodeName, _selfPos, _body, k) = k(())
-            def areaEntered(_nodeName, _selfPos, _body, k) = k(())
-        }
-        with handler SceneTree.OnTimeout {
-            def timeout(timerName, k) =
-                let st = k(());
-                if (timerName == HUDScene.messageTimerName()) {
-                    let s = HUDScene.showStartButton(st#scene);
-                    {scene = s | st}
-                } else st
-        }
-        with handler SceneTree.OnScreenExited {
-            def screenExited(bodyName, k) =
-                let st = k(());
-                {scene = SceneTree.filterChildren(MainScene.mobsName(),
-                    child -> not (SceneTree.nodeName(child) == bodyName), st#scene) | st}
-        }
-        with handler SceneTree.OnButtonPressed {
-            def buttonPressed(buttonName, k) =
-                let st = k(());
-                if (buttonName == HUDScene.startButtonName())
-                    MainScene.newGame(st)
-                else st
-        };
+        let st = MainScene.stepFrame(dt,
+            if (not state#gameOver) {scene = processInput(state#scene) | state}
+            else state);
         // Enter key also starts the game when the start button is visible
-        if (Game.isKeyPressed(keyEnter()) and SceneTree.isButtonVisible(HUDScene.startButtonName(), st0#scene))
-            MainScene.newGame(st0)
-        else st0
+        if (st#gameOver and Game.isKeyPressed(keyEnter()) and SceneTree.isButtonVisible(HUDScene.startButtonName(), st#scene))
+            MainScene.newGame(st)
+        else st
 
     // ========================================================================
     // Input Processing
     // ========================================================================
 
     def readInputDirection(): Vec2D.Vec2 \ Game =
-        let w = Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp());
-        let s = Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown());
-        let a = Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft());
-        let d = Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight());
-        List.foldLeft((acc, entry) -> {
-            let (pressed, direction) = entry;
-            if (pressed) Vec2D.add(acc, SceneTree.directionToVec(direction)) else acc
-        }, Vec2D.zero(),
-            (w, SceneTree.Direction.Up)    ::
-            (s, SceneTree.Direction.Down)  ::
-            (a, SceneTree.Direction.Left)  ::
-            (d, SceneTree.Direction.Right) :: Nil)
+        let x = (if (Game.isKeyPressed(keyD()) or Game.isKeyPressed(keyRight())) 1.0f32 else 0.0f32)
+               - (if (Game.isKeyPressed(keyA()) or Game.isKeyPressed(keyLeft()))  1.0f32 else 0.0f32);
+        let y = (if (Game.isKeyPressed(keyS()) or Game.isKeyPressed(keyDown()))  1.0f32 else 0.0f32)
+               - (if (Game.isKeyPressed(keyW()) or Game.isKeyPressed(keyUp()))   1.0f32 else 0.0f32);
+        {x = x, y = y}
 
     def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
-        let dirVel = readInputDirection();
-        PlayerScene.movePlayer(dirVel, scene)
+        PlayerScene.movePlayer(readInputDirection(), scene)
 
 }

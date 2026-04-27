@@ -45,14 +45,14 @@ mod MainScene {
 
     pub def newGame(state: Game.GameState): Game.GameState \ Game.Audio =
         Game.Audio.playAudio("music");
-        let scene0 = state#scene
+        {scene = state#scene
             |> removeAllMobs
             |> PlayerScene.startPlayer(startPos())
             |> SceneTree.startTimer(startTimerName())
             |> HUDScene.hideStartButton
             |> HUDScene.showMessage("Get Ready!")
-            |> HUDScene.updateScore(0);
-        {scene = scene0, score = 0, mobCounter = 0, gameOver = false}
+            |> HUDScene.updateScore(0),
+         score = 0, mobCounter = 0, gameOver = false}
 
     // ========================================================================
     // Game Over
@@ -61,34 +61,36 @@ mod MainScene {
     pub def gameOverState(state: Game.GameState): Game.GameState \ Game.Audio =
         Game.Audio.stopAudio("music");
         Game.Audio.playAudio("death");
-        let scene0 = state#scene
+        {scene = state#scene
             |> SceneTree.stopTimer(scoreTimerName())
             |> SceneTree.stopTimer(mobTimerName())
             |> PlayerScene.hidePlayer
-            |> HUDScene.showGameOver;
-        {scene = scene0, gameOver = true | state}
+            |> HUDScene.showGameOver,
+         gameOver = true | state}
 
     // ========================================================================
     // Per-frame Step
     // ========================================================================
 
-    pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ {Math.Random, Game.Audio} =
+    pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ {Math.Random, Game.Audio, Game.Mouse} =
         let screenSize = {x = screenW(), y = screenH()};
         let config: SceneTree.PhysicsConfig = {
             screenSize = screenSize
         };
+        let go = state#gameOver;
         run {
             {scene = SceneTree.stepAndCollide(state#scene, dt, config)
                 |> SceneTree.stepTimers(dt)
                 |> SceneTree.processScreenNotifiers(screenSize)
-                |> clampPlayerToScreen(screenSize)
                 |> SceneTree.stepAnimations(dt)
-            | state}
+                |> (s -> if (go) SceneTree.processButtonClicks(s)
+                         else clampPlayerToScreen(screenSize, s))
+             | state}
         }
         with handler SceneTree.OnCollision {
             def bodyEntered(_nodeName, _selfPos, _body, k) = k(())
             def areaEntered(nodeName, _selfPos, _body, k) =
-                if (nodeName == PlayerScene.playerName())
+                if (not go and nodeName == PlayerScene.playerName())
                     gameOverState(k(()))
                 else
                     k(())
@@ -97,16 +99,15 @@ mod MainScene {
             def timeout(timerName, k) =
                 let st = k(());
                 if (timerName == startTimerName()) {
-                    let sc = st#scene
+                    {scene = st#scene
                         |> SceneTree.startTimer(mobTimerName())
                         |> SceneTree.startTimer(scoreTimerName())
-                        |> HUDScene.hideMessage;
-                    {scene = sc | st}
+                        |> HUDScene.hideMessage
+                     | st}
                 }
                 else if (timerName == scoreTimerName()) {
                     let newScore = st#score + 1;
-                    let sc = HUDScene.updateScore(newScore, st#scene);
-                    {scene = sc, score = newScore | st}
+                    {scene = HUDScene.updateScore(newScore, st#scene), score = newScore | st}
                 }
                 else if (timerName == mobTimerName()) { spawnMob(st) }
                 else if (timerName == HUDScene.messageTimerName()) {
@@ -120,6 +121,13 @@ mod MainScene {
                 let st = k(());
                 {scene = SceneTree.filterChildren(mobsName(),
                     child -> not (SceneTree.nodeName(child) == bodyName), st#scene) | st}
+        }
+        with handler SceneTree.OnButtonPressed {
+            def buttonPressed(buttonName, k) =
+                let st = k(());
+                if (buttonName == HUDScene.startButtonName())
+                    newGame(st)
+                else st
         }
 
     // ========================================================================
@@ -143,17 +151,12 @@ mod MainScene {
         let jitterRad = (randomFloat32() - 0.5f32) * (3.14159265f32 / 2.0f32);
         let direction = Vec2D.rotated(normal, jitterRad);
 
-        // Random speed between 150 and 250
-        let speedT = randomFloat32();
-        let speed = 150.0f32 + speedT * 100.0f32;
-        let velocity = Vec2D.mul(direction, speed);
-
-        // Mob rotation matches movement direction (like Godot's mob.rotation = direction)
+        let velocity = Vec2D.mul(direction, 150.0f32 + randomFloat32() * 100.0f32);
         let directionAngle = Vec2D.angle(direction);
 
-        let mob = MobScene.buildMob(mobName, spawnPos, velocity, directionAngle);
-        let newScene = SceneTree.addChild(mobsName(), mob, state#scene);
-        {scene = newScene, mobCounter = mobId + 1 | state}
+        {scene = SceneTree.addChild(mobsName(),
+            MobScene.buildMob(mobName, spawnPos, velocity, directionAngle), state#scene),
+         mobCounter = mobId + 1 | state}
 
     // ========================================================================
     // Remove all mobs
