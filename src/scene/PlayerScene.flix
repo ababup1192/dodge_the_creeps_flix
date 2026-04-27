@@ -4,8 +4,24 @@ mod PlayerScene {
     use PlayerScene.playerSpeed
     use AnimatedSprite2D.{ animation, flipH, flipV, fps, play, stop }
     pub def playerName(): String = "Player"
-    def spriteName(): String = "PlayerSprite"
     pub def playerSpeed(): Float32 = 400.0f32
+
+    // ========================================================================
+    // Child enum + SceneChild instance
+    // ========================================================================
+
+    pub enum Child with Eq, ToString {
+        case Sprite
+        case Shape
+    }
+
+    instance SceneTree.SceneChild[Child] {
+        pub def sceneName(_c: Child): String = playerName()
+        pub def childName(c: Child): String = match c {
+            case Child.Sprite => "Sprite"
+            case Child.Shape  => "Shape"
+        }
+    }
 
     // ========================================================================
     // Animation Definitions
@@ -24,9 +40,8 @@ mod PlayerScene {
     def player(f: SceneTree.Node -> SceneTree.Node, scene: SceneTree.Node): SceneTree.Node =
         SceneTree.mapNode(playerName(), f, scene)
 
-
     def sprite(f: SceneTree.Node -> SceneTree.Node, scene: SceneTree.Node): SceneTree.Node =
-        SceneTree.mapNode(spriteName(), f, scene)
+        SceneTree.mapChild(Child.Sprite, f, scene)
 
     pub def movePlayer(dirVelocity: Vec2D.Vec2, scene: SceneTree.Node): SceneTree.Node =
         let animated = if (dirVelocity#x != 0.0f32)
@@ -39,7 +54,7 @@ mod PlayerScene {
                 s|> animation("up")
                 |> flipV(dirVelocity#y > 0.0f32))
             else
-                scene;  
+                scene;
 
         if (Vec2D.length(dirVelocity) > 0.0f32)
             animated
@@ -49,7 +64,7 @@ mod PlayerScene {
             animated
                 |> player(Area2D.velocity(Vec2D.zero()))
                 |> sprite(stop)
-       
+
     // ========================================================================
     // Player Node Building
     // ========================================================================
@@ -67,13 +82,13 @@ mod PlayerScene {
 
     pub def buildPlayer(startPos: Vec2D.Vec2): SceneTree.Node =
         let playerSprite = AnimatedSprite2D.init({
-                name = "PlayerSprite", pos = Vec2D.zero(),
+                name = "Sprite", pos = Vec2D.zero(),
                 size = {x = 54.0f32, y = 67.5f32},
                 animations = playerAnimations(),
                 initialAnimation = "walk"
             })
             |> fps(6.0f32);
-        let playerShape = SceneTree.collisionShape2D("PlayerShape",
+        let playerShape = SceneTree.collisionShape2D("Shape",
             SceneTree.CollisionShapeData.CapsuleShape(27.0f32, 67.5f32));
         Area2D.init({
             name = playerName(), pos = startPos,

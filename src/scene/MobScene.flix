@@ -30,17 +30,17 @@ mod MobScene {
                      velocity: Vec2D.Vec2, direction: Float32): SceneTree.Node \ Math.Random =
         let animation = pickAnimation();
         let mobSprite = AnimatedSprite2D.init({
-                name = "MobSprite", pos = Vec2D.zero(),
+                name = "Sprite", pos = Vec2D.zero(),
                 size = {x = 54.0f32, y = 67.5f32},
                 animations = mobAnimations(),
                 initialAnimation = animation
             })
             |> AnimatedSprite2D.fps(3.0f32)
             |> AnimatedSprite2D.play;
-        let mobShape = SceneTree.collisionShape2D("MobShape",
+        let mobShape = SceneTree.collisionShape2D("Shape",
             SceneTree.CollisionShapeData.CapsuleShape(27.0f32, 67.5f32));
         let mobNotifier = VisibleOnScreenNotifier2D.init({
-            name = "MobNotifier",
+            name = "Notifier",
             rect = {x = 54.0f32, y = 67.5f32}
         });
         RigidBody2D.init({

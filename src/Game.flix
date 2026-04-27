@@ -1,6 +1,7 @@
 // Game module — types, effects, and game logic for Dodge the Creeps
 
 mod Game {
+    use SceneTree.childName
 
     pub type alias Vec3 = {r = Float32, g = Float32, b = Float32}
 
@@ -127,7 +128,7 @@ mod Game {
             if (not state#gameOver) {scene = processInput(state#scene) | state}
             else state);
         // Enter key also starts the game when the start button is visible
-        if (st#gameOver and Game.isKeyPressed(keyEnter()) and SceneTree.isButtonVisible(HUDScene.startButtonName(), st#scene))
+        if (st#gameOver and Game.isKeyPressed(keyEnter()) and SceneTree.isButtonVisible(childName(HUDScene.Child.StartButton), st#scene))
             MainScene.newGame(st)
         else st
 

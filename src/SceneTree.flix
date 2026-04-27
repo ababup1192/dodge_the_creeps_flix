@@ -307,6 +307,68 @@ mod SceneTree {
         Node.MkNode(n, t, k, List.map(f, children))
 
     // ========================================================================
+    // Scoped Search & Modification
+    // ========================================================================
+
+    pub def findNodeIn(parentName: String, childName: String, root: Node): Option[Node] =
+        match findNode(parentName, root) {
+            case Some(parent) => findNode(childName, parent)
+            case None => None
+        }
+
+    pub def mapNodeIn(parentName: String, childName: String,
+                      f: Node -> Node, root: Node): Node =
+        mapNode(parentName, parent -> mapNode(childName, f, parent), root)
+
+    // ========================================================================
+    // SceneChild trait
+    // ========================================================================
+
+    pub trait SceneChild[c] {
+        pub def sceneName(c: c): String
+        pub def childName(c: c): String
+    }
+
+    pub def childName(c: c): String with SceneChild[c] =
+        SceneChild.childName(c)
+
+    pub def findChild(c: c, root: Node): Option[Node] with SceneChild[c] =
+        findNodeIn(SceneChild.sceneName(c), SceneChild.childName(c), root)
+
+    pub def mapChild(c: c, f: Node -> Node, root: Node): Node with SceneChild[c] =
+        mapNodeIn(SceneChild.sceneName(c), SceneChild.childName(c), f, root)
+
+    // ========================================================================
+    // Scoped Update Helpers
+    // ========================================================================
+
+    pub def updateLabelIn(parentName: String, childName: String,
+                          f: LabelData -> LabelData, root: Node): Node =
+        mapNodeIn(parentName, childName, node -> match nodeKind(node) {
+            case NodeKind.Label(ld) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Label(f(ld)), ch)
+            case _ => node
+        }, root)
+
+    pub def updateButtonIn(parentName: String, childName: String,
+                           f: ButtonData -> ButtonData, root: Node): Node =
+        mapNodeIn(parentName, childName, node -> match nodeKind(node) {
+            case NodeKind.Button(bd) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Button(f(bd)), ch)
+            case _ => node
+        }, root)
+
+    pub def startTimerIn(parentName: String, childName: String, root: Node): Node =
+        mapNodeIn(parentName, childName, node -> match nodeKind(node) {
+            case NodeKind.Timer(td) =>
+                let Node.MkNode(n, p, _, ch) = node;
+                Node.MkNode(n, p, NodeKind.Timer({elapsed = 0.0f32, running = true | td}), ch)
+            case _ => node
+        }, root)
+
+    // ========================================================================
     // Node Update Helpers
     // ========================================================================
 

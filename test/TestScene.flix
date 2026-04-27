@@ -744,13 +744,13 @@ def testPlayerStartsAtStartPosition(): Unit \ Assert =
 @Test
 def testPlayerHasAnimatedSprite(): Unit \ Assert =
     let scene = MainScene.buildInitialScene();
-    let spriteNode = SceneTree.findNode("PlayerSprite", scene);
+    let spriteNode = SceneTree.findChild(PlayerScene.Child.Sprite, scene);
     Assert.assertTrue(not Option.isEmpty(spriteNode))
 
 @Test
 def testPlayerHasCollisionShape(): Unit \ Assert =
     let scene = MainScene.buildInitialScene();
-    let shapeNode = SceneTree.findNode("PlayerShape", scene);
+    let shapeNode = SceneTree.findChild(PlayerScene.Child.Shape, scene);
     Assert.assertTrue(not Option.isEmpty(shapeNode))
 
 @Test
@@ -894,3 +894,58 @@ def testScreenNotifierReportsParentName(): Unit \ Assert =
         def screenExited(name, _k) = name
     };
     Assert.assertEq(expected = "Root", exitedName)
+
+// ========================================================================
+// findNodeIn / mapNodeIn / findChild — scoped search tests
+// ========================================================================
+
+@Test
+def testFindNodeInIsolation(): Unit \ Assert =
+    // Two scenes each have a child named "Sprite", but findNodeIn scopes correctly
+    let sceneA = node2D("SceneA", Vec2D.zero(),
+        sprite2D("Sprite", Vec2D.zero(), mkSpriteData("texA")) :: Nil);
+    let sceneB = node2D("SceneB", Vec2D.zero(),
+        sprite2D("Sprite", Vec2D.zero(), mkSpriteData("texB")) :: Nil);
+    let root = node2D("Root", Vec2D.zero(), sceneA :: sceneB :: Nil);
+    let foundA = SceneTree.findNodeIn("SceneA", "Sprite", root)
+        |> Option.flatMap(n -> match SceneTree.nodeKind(n) {
+            case SceneTree.NodeKind.Sprite(sd) => Some(sd#texture)
+            case _ => None
+        });
+    let foundB = SceneTree.findNodeIn("SceneB", "Sprite", root)
+        |> Option.flatMap(n -> match SceneTree.nodeKind(n) {
+            case SceneTree.NodeKind.Sprite(sd) => Some(sd#texture)
+            case _ => None
+        });
+    Assert.assertEq(expected = Some("texA"), foundA);
+    Assert.assertEq(expected = Some("texB"), foundB)
+
+@Test
+def testMapNodeInModifiesCorrectChild(): Unit \ Assert =
+    // mapNodeIn only modifies the child under the specified parent
+    let sceneA = node2D("SceneA", Vec2D.zero(),
+        sprite2D("Sprite", mkPos(10.0f32, 10.0f32), mkSpriteData("texA")) :: Nil);
+    let sceneB = node2D("SceneB", Vec2D.zero(),
+        sprite2D("Sprite", mkPos(20.0f32, 20.0f32), mkSpriteData("texB")) :: Nil);
+    let root = node2D("Root", Vec2D.zero(), sceneA :: sceneB :: Nil);
+    let updated = SceneTree.mapNodeIn("SceneA", "Sprite", _ ->
+        sprite2D("Sprite", mkPos(99.0f32, 99.0f32), mkSpriteData("texA")), root);
+    // SceneA's Sprite moved to 99,99
+    let posA = SceneTree.findNodeIn("SceneA", "Sprite", updated)
+        |> Option.map(SceneTree.nodePosition)
+        |> Option.map(p -> p#x);
+    Assert.assertEq(expected = Some(99.0f32), posA);
+    // SceneB's Sprite unchanged at 20,20
+    let posB = SceneTree.findNodeIn("SceneB", "Sprite", updated)
+        |> Option.map(SceneTree.nodePosition)
+        |> Option.map(p -> p#x);
+    Assert.assertEq(expected = Some(20.0f32), posB)
+
+@Test
+def testFindChildTrait(): Unit \ Assert =
+    // findChild via SceneChild trait on PlayerScene.Child
+    let scene = MainScene.buildInitialScene();
+    let spriteNode = SceneTree.findChild(PlayerScene.Child.Sprite, scene);
+    Assert.assertTrue(not Option.isEmpty(spriteNode));
+    let shapeNode = SceneTree.findChild(PlayerScene.Child.Shape, scene);
+    Assert.assertTrue(not Option.isEmpty(shapeNode))

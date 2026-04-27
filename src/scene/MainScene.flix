@@ -1,6 +1,7 @@
 // MainScene — top-level scene for Dodge the Creeps
 
 mod MainScene {
+    use SceneTree.childName
 
     def screenW(): Float32 = Int32.toFloat32(Game.screenWidth())
     def screenH(): Float32 = Int32.toFloat32(Game.screenHeight())
@@ -110,7 +111,7 @@ mod MainScene {
                     {scene = HUDScene.updateScore(newScore, st#scene), score = newScore | st}
                 }
                 else if (timerName == mobTimerName()) { spawnMob(st) }
-                else if (timerName == HUDScene.messageTimerName()) {
+                else if (timerName == childName(HUDScene.Child.MessageTimer)) {
                     if (st#gameOver) {scene = HUDScene.showStartButton(st#scene) | st}
                     else st
                 }
@@ -125,7 +126,7 @@ mod MainScene {
         with handler SceneTree.OnButtonPressed {
             def buttonPressed(buttonName, k) =
                 let st = k(());
-                if (buttonName == HUDScene.startButtonName())
+                if (buttonName == childName(HUDScene.Child.StartButton))
                     newGame(st)
                 else st
         }
