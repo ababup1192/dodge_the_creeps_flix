@@ -25,16 +25,23 @@ def testMainSceneHasMobs(): Unit \ Assert =
 // newGame
 // ========================================================================
 
+def silentAudio(f: Unit -> a \ Game.Audio): a =
+    run { f() }
+    with handler Game.Audio {
+        def playAudio(_name, k) = k(())
+        def stopAudio(_name, k) = k(())
+    }
+
 @Test
 def testNewGameScoreZero(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    let active = MainScene.newGame(state);
+    let active = silentAudio(() -> MainScene.newGame(state));
     Assert.assertEq(expected = 0, active#score)
 
 @Test
 def testNewGamePlayerPosition(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    let active = MainScene.newGame(state);
+    let active = silentAudio(() -> MainScene.newGame(state));
     let pos = SceneTree.globalPosition(PlayerScene.playerName(), active#scene) |> Option.getWithDefault(Vec2D.zero());
     Assert.assertEq(expected = 240.0f32, pos#x);
     Assert.assertEq(expected = 450.0f32, pos#y)
@@ -42,7 +49,7 @@ def testNewGamePlayerPosition(): Unit \ Assert =
 @Test
 def testNewGameStartTimerRunning(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    let active = MainScene.newGame(state);
+    let active = silentAudio(() -> MainScene.newGame(state));
     Assert.assertTrue(SceneTree.isTimerRunning(MainScene.startTimerName(), active#scene))
 
 // ========================================================================
@@ -52,13 +59,13 @@ def testNewGameStartTimerRunning(): Unit \ Assert =
 @Test
 def testGameOverStopsTimers(): Unit \ Assert =
     let state = Game.initGame(0, 0);
-    let active = MainScene.newGame(state);
+    let active = silentAudio(() -> MainScene.newGame(state));
     // Simulate: start mob and score timers, then trigger game over
     let running = {scene = active#scene
         |> SceneTree.startTimer(MainScene.mobTimerName())
         |> SceneTree.startTimer(MainScene.scoreTimerName())
     | active};
-    let over = MainScene.gameOverState(running);
+    let over = silentAudio(() -> MainScene.gameOverState(running));
     Assert.assertTrue(over#gameOver);
     Assert.assertFalse(SceneTree.isTimerRunning(MainScene.mobTimerName(), over#scene));
     Assert.assertFalse(SceneTree.isTimerRunning(MainScene.scoreTimerName(), over#scene))

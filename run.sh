@@ -25,6 +25,7 @@ CP="$CP:lib/cache/https/repo1.maven.org/maven2/org/lwjgl/lwjgl/3.3.4/lwjgl-3.3.4
 CP="$CP:lib/cache/https/repo1.maven.org/maven2/org/lwjgl/lwjgl-glfw/3.3.4/lwjgl-glfw-3.3.4.jar"
 CP="$CP:lib/cache/https/repo1.maven.org/maven2/org/lwjgl/lwjgl-opengl/3.3.4/lwjgl-opengl-3.3.4.jar"
 CP="$CP:lib/cache/https/repo1.maven.org/maven2/org/lwjgl/lwjgl-stb/3.3.4/lwjgl-stb-3.3.4.jar"
+CP="$CP:lib/cache/https/repo1.maven.org/maven2/org/lwjgl/lwjgl-openal/3.3.4/lwjgl-openal-3.3.4.jar"
 
 # Native library path
 NATIVES="lib"

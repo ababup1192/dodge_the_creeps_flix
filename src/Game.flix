@@ -28,6 +28,12 @@ mod Game {
         def getMouseY(): Float32
     }
 
+    // Audio — BGM and sound effects
+    pub eff Audio {
+        def playAudio(name: String): Unit
+        def stopAudio(name: String): Unit
+    }
+
     // ========================================================================
     // Constants
     // ========================================================================
@@ -45,6 +51,8 @@ mod Game {
     pub def keyDown(): Int32 = 264
     pub def keyLeft(): Int32 = 263
     pub def keyRight(): Int32 = 262
+    // Enter key
+    pub def keyEnter(): Int32 = 257
 
     // ========================================================================
     // Font
@@ -73,6 +81,16 @@ mod Game {
         Nil
 
     // ========================================================================
+    // Audio Manifest
+    // ========================================================================
+
+    /// (名前, ファイルパス, ループ再生するか)
+    pub def audioManifest(): List[(String, String, Bool)] =
+        ("music", "sounds/House In a Forest Loop.ogg", true) ::
+        ("death", "sounds/gameover.wav", false) ::
+        Nil
+
+    // ========================================================================
     // Game Initialization
     // ========================================================================
 
@@ -87,12 +105,12 @@ mod Game {
     // Game Loop
     // ========================================================================
 
-    pub def startGame(): GameState \ {Game, Mouse, Math.Random} =
+    pub def startGame(): GameState \ {Game, Mouse, Audio, Math.Random} =
         let state = Game.getInitialState();
         runLoop(state)
 
     @Tailrec
-    def runLoop(state: GameState): GameState \ {Game, Mouse, Math.Random} =
+    def runLoop(state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
         if (Game.shouldClose()) state
         else {
             let newState = updateGame(state);
@@ -104,7 +122,7 @@ mod Game {
     // Game Logic — per-frame update
     // ========================================================================
 
-    pub def updateGame(state: GameState): GameState \ {Game, Mouse, Math.Random} =
+    pub def updateGame(state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
         let dt = Game.getDeltaTime();
         if (state#gameOver) {
             updateGameOver(dt, state)
@@ -113,15 +131,15 @@ mod Game {
             MainScene.stepFrame(dt, {scene = sceneWithInput | state})
         }
 
-    def updateGameOver(dt: Float32, state: GameState): GameState \ {Game, Mouse, Math.Random} =
+    def updateGameOver(dt: Float32, state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
         let screenSize: Vec2D.Vec2 = {x = Int32.toFloat32(screenWidth()), y = Int32.toFloat32(screenHeight())};
         let config: SceneTree.PhysicsConfig = { screenSize = screenSize };
-        run {
+        let st0 = run {
             { scene = SceneTree.stepAndCollide(state#scene, dt, config)
                 |> SceneTree.stepTimers(dt)
                 |> SceneTree.processScreenNotifiers(screenSize)
                 |> SceneTree.stepAnimations(dt)
-                |> SceneTree.processButtonClicks | state} 
+                |> SceneTree.processButtonClicks | state}
         }
         with handler SceneTree.OnCollision {
             def bodyEntered(_nodeName, _selfPos, _body, k) = k(())
@@ -147,7 +165,11 @@ mod Game {
                 if (buttonName == HUDScene.startButtonName())
                     MainScene.newGame(st)
                 else st
-        }
+        };
+        // Enter key also starts the game when the start button is visible
+        if (Game.isKeyPressed(keyEnter()) and SceneTree.isButtonVisible(HUDScene.startButtonName(), st0#scene))
+            MainScene.newGame(st0)
+        else st0
 
     // ========================================================================
     // Input Processing

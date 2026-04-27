@@ -14,6 +14,10 @@ def runOneFrameWithKeys(state: Game.GameState, dt: Float32, keys: Set[Int32]): G
         def randomFloat64(k) = k(0.5)
         def randomInt64(k) = k(0i64)
     }
+    with handler Game.Audio {
+        def playAudio(_name, k) = k(())
+        def stopAudio(_name, k) = k(())
+    }
     with handler Game.Game {
         def getInitialState(k)       = k(state)
         def render(_scene, k)        = k(())
@@ -30,7 +34,11 @@ def runOneFrameWithKeys(state: Game.GameState, dt: Float32, keys: Set[Int32]): G
 // Helper: create an active (not gameOver) state for testing movement
 def activeGameState(): Game.GameState =
     let state = Game.initGame(0, 0);
-    MainScene.newGame(state)
+    run { MainScene.newGame(state) }
+    with handler Game.Audio {
+        def playAudio(_name, k) = k(())
+        def stopAudio(_name, k) = k(())
+    }
 
 // ========================================================================
 // Tests

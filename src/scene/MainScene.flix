@@ -43,7 +43,8 @@ mod MainScene {
     // New Game
     // ========================================================================
 
-    pub def newGame(state: Game.GameState): Game.GameState =
+    pub def newGame(state: Game.GameState): Game.GameState \ Game.Audio =
+        Game.Audio.playAudio("music");
         let scene0 = state#scene
             |> removeAllMobs
             |> PlayerScene.startPlayer(startPos())
@@ -57,7 +58,9 @@ mod MainScene {
     // Game Over
     // ========================================================================
 
-    pub def gameOverState(state: Game.GameState): Game.GameState =
+    pub def gameOverState(state: Game.GameState): Game.GameState \ Game.Audio =
+        Game.Audio.stopAudio("music");
+        Game.Audio.playAudio("death");
         let scene0 = state#scene
             |> SceneTree.stopTimer(scoreTimerName())
             |> SceneTree.stopTimer(mobTimerName())
@@ -69,7 +72,7 @@ mod MainScene {
     // Per-frame Step
     // ========================================================================
 
-    pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ Math.Random =
+    pub def stepFrame(dt: Float32, state: Game.GameState): Game.GameState \ {Math.Random, Game.Audio} =
         let screenSize = {x = screenW(), y = screenH()};
         let config: SceneTree.PhysicsConfig = {
             screenSize = screenSize

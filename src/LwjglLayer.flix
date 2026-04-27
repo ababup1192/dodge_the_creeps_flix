@@ -19,8 +19,14 @@ mod LwjglLayer {
     import java.io.FileInputStream
     import java.nio.ByteBuffer
     import java.nio.FloatBuffer
+    import java.nio.ByteOrder
     import java.nio.file.Files
     import java.nio.file.Paths
+    import org.lwjgl.openal.AL
+    import org.lwjgl.openal.AL10
+    import org.lwjgl.openal.ALC
+    import org.lwjgl.openal.ALC10
+    import org.lwjgl.stb.STBVorbis
 
     type alias GlyphEntry = TextLayout.GlyphMetrics
 
@@ -296,7 +302,7 @@ mod LwjglLayer {
 
     def renderScene(scene: SceneTree.Node, registry: Game.TextureRegistry, shader: Int32, vao: Int32,
                     renderText: SceneTree.Node -> Unit \ IO): Unit \ IO =
-        GL11.glClearColor(0.0f32, 0.0f32, 0.0f32, 1.0f32);
+        GL11.glClearColor(0.2196f32, 0.3725f32, 0.3804f32, 1.0f32);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
 
         let screenW = Int32.toFloat32(Game.screenWidth());
@@ -320,10 +326,71 @@ mod LwjglLayer {
         renderText(scene)
 
     // ============================================================================
+    // Audio Loading
+    // ============================================================================
+
+    def loadOggToALBuffer(path: String): Int32 \ IO =
+        let stack = MemoryStack.stackPush();
+        let channelsBuf = stack.mallocInt(1);
+        let sampleRateBuf = stack.mallocInt(1);
+        let pcm = STBVorbis.stb_vorbis_decode_filename(path, channelsBuf, sampleRateBuf);
+        if (Object.isNull(pcm)) {
+            discard MemoryStack.stackPop();
+            bug!("Failed to decode OGG: ${path}")
+        } else {
+            let channels = channelsBuf.get(0);
+            let sampleRate = sampleRateBuf.get(0);
+            discard MemoryStack.stackPop();
+            let format = if (channels == 1) AL10.AL_FORMAT_MONO16 else AL10.AL_FORMAT_STEREO16;
+            let buffer = AL10.alGenBuffers();
+            AL10.alBufferData(buffer, format, pcm, sampleRate);
+            MemoryUtil.memFree(pcm);
+            buffer
+        }
+
+    def loadWavToALBuffer(path: String): Int32 \ IO =
+        let wavBytes = Files.readAllBytes(Paths.get(path));
+        let hdr = ByteBuffer.wrap(wavBytes);
+        discard hdr.order(ByteOrder.LITTLE_ENDIAN);
+        let channels = Int16.toInt32(hdr.getShort(22));
+        let sampleRate = hdr.getInt(24);
+        let bitsPerSample = Int16.toInt32(hdr.getShort(34));
+        let dataOffset = match AudioUtil.findDataChunkOffset(i -> hdr.get(i), i -> hdr.getInt(i), hdr.limit(), 12) {
+            case Some(off) => off
+            case None      => bug!("WAV data chunk not found: ${path}")
+        };
+        let dataSize = hdr.getInt(dataOffset + 4);
+        let pcmStart = dataOffset + 8;
+        let pcmBuf = MemoryUtil.memAlloc(dataSize);
+        discard pcmBuf.put(wavBytes, pcmStart, dataSize);
+        discard pcmBuf.flip();
+        let format = AudioUtil.alFormat(channels, bitsPerSample);
+        let buffer = AL10.alGenBuffers();
+        AL10.alBufferData(buffer, format, pcmBuf, sampleRate);
+        MemoryUtil.memFree(pcmBuf);
+        buffer
+
+
+    /// Load all audio from manifest into a registry (name → AL source ID)
+    def loadAudioRegistry(manifest: List[(String, String, Bool)]): Map[String, Int32] \ IO =
+        List.foldLeft((reg, entry) -> {
+            let (name, path, looping) = entry;
+            let buffer = if (String.endsWith({suffix = ".ogg"}, path))
+                loadOggToALBuffer(path)
+            else
+                loadWavToALBuffer(path);
+            let source = AL10.alGenSources();
+            AL10.alSourcei(source, AL10.AL_BUFFER, buffer);
+            AL10.alSourcei(source, AL10.AL_LOOPING, if (looping) AL10.AL_TRUE else AL10.AL_FALSE);
+            println("  ${path} loaded");
+            Map.insert(name, source, reg)
+        }, Map.empty(), manifest)
+
+    // ============================================================================
     // LWJGL Handler for Game.Game effect
     // ============================================================================
 
-    pub def withLwjgl(f: Unit -> a \ ef): a \ ef - Game.Game - Game.Mouse + IO =
+    pub def withLwjgl(f: Unit -> a \ ef): a \ ef - Game.Game - Game.Mouse - Game.Audio + IO =
         if (not GLFW.glfwInit()) {
             println("GLFW init failed");
             bug!("GLFW failed")
@@ -389,6 +456,17 @@ mod LwjglLayer {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         MemoryUtil.memFree(emptyAtlasBuf);
 
+        // Write a 2x2 white pixel block for solid rectangle rendering (button backgrounds)
+        let solidPixelBuf = MemoryUtil.memAlloc(4);
+        discard solidPixelBuf.put(0, -1i8);
+        discard solidPixelBuf.put(1, -1i8);
+        discard solidPixelBuf.put(2, -1i8);
+        discard solidPixelBuf.put(3, -1i8);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, atlasW - 2, atlasH - 2, 2, 2, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, solidPixelBuf);
+        MemoryUtil.memFree(solidPixelBuf);
+        let solidU = Int32.toFloat32(atlasW - 1) / Int32.toFloat32(atlasW);
+        let solidV = Int32.toFloat32(atlasH - 1) / Int32.toFloat32(atlasH);
+
         // Glyph cache + atlas cursor (mutable state)
         let emptyGlyphMap: Map[Int32, GlyphEntry] = Map.empty();
         let glyphCacheRef = Array#{emptyGlyphMap} @ Static;
@@ -452,6 +530,29 @@ mod LwjglLayer {
         };
         println("  ${Game.defaultFont()} loaded (dynamic atlas ${atlasW}x${atlasH})");
 
+        // ===== OpenAL audio init =====
+        println("Initializing audio...");
+        let alDevice = ALC10.nalcOpenDevice(MemoryUtil.NULL);
+        if (alDevice == 0i64) {
+            println("Failed to open OpenAL device");
+            bug!("Failed to open OpenAL device")
+        } else ();
+        let alcCaps = ALC.createCapabilities(alDevice);
+        let alContext = ALC10.nalcCreateContext(alDevice, MemoryUtil.NULL);
+        if (alContext == 0i64) {
+            println("Failed to create OpenAL context");
+            bug!("Failed to create OpenAL context")
+        } else ();
+        if (not ALC10.alcMakeContextCurrent(alContext)) {
+            println("Failed to make OpenAL context current");
+            bug!("Failed to make OpenAL context current")
+        } else ();
+        discard AL.createCapabilities(alcCaps);
+
+        println("  Loading sounds...");
+        let audioRegistry = loadAudioRegistry(Game.audioManifest());
+        println("  Audio ready");
+
         // Text drawing closure — batched rendering with dynamic glyph atlas
         let maxTextChars = 16384;
         let textVertBuf = MemoryUtil.memAllocFloat(maxTextChars * 42);
@@ -479,6 +580,19 @@ mod LwjglLayer {
                 let offsetX = if (td#centered and td#wrapWidth <= 0.0f32)
                     TextLayout.centerOffset(TextLayout.totalAdvance(advances), scale)
                 else 0.0f32;
+                // Button background: emit a dark rectangle before text glyphs
+                if (td#isButton and textVertBuf.remaining() >= 42) {
+                    let textWidth = TextLayout.totalAdvance(advances) * scale;
+                    let padX = td#fontSize * 0.5f32;
+                    let padY = td#fontSize * 0.25f32;
+                    let bgX0 = td#position#x - textWidth / 2.0f32 - padX;
+                    let bgY0 = td#position#y - td#fontSize * 0.75f32 - padY;
+                    let bgX1 = td#position#x + textWidth / 2.0f32 + padX;
+                    let bgY1 = td#position#y + td#fontSize * 0.2f32 + padY;
+                    putTextQuad(textVertBuf, bgX0, bgY0, bgX1, bgY1,
+                        solidU, solidV, solidU, solidV,
+                        0.15f32, 0.17f32, 0.2f32)
+                } else ();
                 // Phase 3: emit quads using layout positions
                 List.forEach(match ((_, g), penPos) -> {
                     if (g#glyphW > 0.0f32 and textVertBuf.remaining() >= 42) {
@@ -524,6 +638,21 @@ mod LwjglLayer {
             def getMouseY(k) = {
                 k(Array.get(1, mousePosHolder))
             }
+        } with handler Game.Audio {
+            def playAudio(name, k) = {
+                match Map.get(name, audioRegistry) {
+                    case Some(src) => AL10.alSourceStop(src); AL10.alSourcePlay(src)
+                    case None      => ()
+                };
+                k(())
+            }
+            def stopAudio(name, k) = {
+                match Map.get(name, audioRegistry) {
+                    case Some(src) => AL10.alSourceStop(src)
+                    case None      => ()
+                };
+                k(())
+            }
         } with handler Game.Game {
             def getInitialState(k) = {
                 let state = Game.initGame(4, 4);
@@ -563,6 +692,11 @@ mod LwjglLayer {
                 k(GLFW.glfwGetKey(window, keyCode) == 1)
             }
         };
+
+        // OpenAL cleanup
+        Map.forEach((_, src) -> AL10.alDeleteSources(src), audioRegistry);
+        ALC10.alcDestroyContext(alContext);
+        discard ALC10.alcCloseDevice(alDevice);
 
         Callbacks.glfwFreeCallbacks(window);
         GLFW.glfwDestroyWindow(window);

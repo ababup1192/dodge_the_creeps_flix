@@ -11,9 +11,11 @@ authors     = ["John Doe <john@example.com>"]
 "org.lwjgl:lwjgl-glfw" = "3.3.4"
 "org.lwjgl:lwjgl-opengl" = "3.3.4"
 "org.lwjgl:lwjgl-stb" = "3.3.4"
+"org.lwjgl:lwjgl-openal" = "3.3.4"
 
 [jar-dependencies]
 "lwjgl-3.3.4-natives-macos-arm64.jar" = "url:file://local"
 "lwjgl-glfw-3.3.4-natives-macos-arm64.jar" = "url:file://local"
 "lwjgl-opengl-3.3.4-natives-macos-arm64.jar" = "url:file://local"
 "lwjgl-stb-3.3.4-natives-macos-arm64.jar" = "url:file://local"
+"lwjgl-openal-3.3.4-natives-macos-arm64.jar" = "url:file://local"

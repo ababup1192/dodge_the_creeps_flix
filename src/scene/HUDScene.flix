@@ -15,18 +15,18 @@ mod HUDScene {
 
     pub def buildHUD(): SceneTree.Node =
         let scoreLabel = Label2D.init({
-                name = scoreLabelName(), pos = {x = 240.0f32, y = 30.0f32},
+                name = scoreLabelName(), pos = {x = 240.0f32, y = 44.0f32},
                 text = "0", fontSize = 48.0f32
             })
             |> Label2D.centered(true);
         let message = Label2D.init({
-                name = messageName(), pos = {x = 240.0f32, y = 300.0f32},
+                name = messageName(), pos = {x = 240.0f32, y = 340.0f32},
                 text = "", fontSize = 64.0f32
             })
             |> Label2D.centered(true)
             |> Label2D.visible(false);
         let startButton = Button2D.init({
-                name = startButtonName(), pos = {x = 240.0f32, y = 500.0f32},
+                name = startButtonName(), pos = {x = 240.0f32, y = 540.0f32},
                 text = "Start", fontSize = 48.0f32
             });
         let messageTimer = Timer2D.init({

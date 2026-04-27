@@ -1304,12 +1304,18 @@ mod SceneTree {
         let textDrawables = collectTextDrawables(scene, Vec2D.zero());
         let buttons = List.filter(td -> td#isButton, textDrawables);
         List.forEach(td -> {
-            let halfW = td#fontSize * 3.0f32;
-            let halfH = td#fontSize * 0.6f32;
+            // Match the button background rectangle in LwjglLayer
+            let textWidth = Int32.toFloat32(String.length(td#text)) * td#fontSize * 0.5f32;
+            let padX = td#fontSize * 0.5f32;
+            let padY = td#fontSize * 0.25f32;
             let bx = td#position#x;
             let by = td#position#y;
-            if (mousePos#x >= bx - halfW and mousePos#x <= bx + halfW and
-                mousePos#y >= by - halfH and mousePos#y <= by + halfH)
+            let x0 = bx - textWidth / 2.0f32 - padX;
+            let y0 = by - td#fontSize * 0.75f32 - padY;
+            let x1 = bx + textWidth / 2.0f32 + padX;
+            let y1 = by + td#fontSize * 0.2f32 + padY;
+            if (mousePos#x >= x0 and mousePos#x <= x1 and
+                mousePos#y >= y0 and mousePos#y <= y1)
                 OnButtonPressed.buttonPressed(td#nodeName)
             else ()
         }, buttons)
@@ -1329,4 +1335,13 @@ mod SceneTree {
                 Node.MkNode(n, p, NodeKind.Button(f(bd)), ch)
             case _ => node
         }, root)
+
+    pub def isButtonVisible(name: String, root: Node): Bool =
+        match findNode(name, root) {
+            case Some(node) => match nodeKind(node) {
+                case NodeKind.Button(bd) => bd#visible
+                case _ => false
+            }
+            case None => false
+        }
 }
