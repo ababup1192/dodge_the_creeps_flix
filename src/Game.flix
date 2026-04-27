@@ -1,8 +1,6 @@
 // Game module — types, effects, and game logic for Dodge the Creeps
 
 mod Game {
-    use SceneTree.childName
-
     pub type alias Vec3 = {r = Float32, g = Float32, b = Float32}
 
     pub type alias GameState = {
@@ -96,9 +94,7 @@ mod Game {
     // ========================================================================
 
     pub def initGame(_playerRow: Int32, _playerCol: Int32): GameState =
-        let scene = MainScene.buildInitialScene()
-            |> PlayerScene.hidePlayer
-            |> HUDScene.showStartButton;
+        let scene = MainScene.buildInitialScene();
         {scene = scene, score = 0, mobCounter = 0, gameOver = true}
 
     // ========================================================================
@@ -123,14 +119,11 @@ mod Game {
     // ========================================================================
 
     pub def updateGame(state: GameState): GameState \ {Game, Mouse, Audio, Math.Random} =
-        let dt = Game.getDeltaTime();
-        let st = MainScene.stepFrame(dt,
-            if (not state#gameOver) {scene = processInput(state#scene) | state}
-            else state);
-        // Enter key also starts the game when the start button is visible
-        if (st#gameOver and Game.isKeyPressed(keyEnter()) and SceneTree.isButtonVisible(childName(HUDScene.Child.StartButton), st#scene))
-            MainScene.newGame(st)
-        else st
+        (if (not state#gameOver) {scene = processInput(state#scene) | state} else state)
+            |> MainScene.stepFrame(Game.getDeltaTime())
+            |> (st -> if (st#gameOver and Game.isKeyPressed(keyEnter()) and MainScene.isReadyToStart(st#scene))
+                          MainScene.newGame(st)
+                      else st)
 
     // ========================================================================
     // Input Processing
@@ -144,6 +137,6 @@ mod Game {
         {x = x, y = y}
 
     def processInput(scene: SceneTree.Node): SceneTree.Node \ Game =
-        PlayerScene.movePlayer(readInputDirection(), scene)
+        MainScene.applyInput(readInputDirection(), scene)
 
 }

@@ -96,6 +96,43 @@ def testHideStartButton(): Unit \ Assert =
     }
 
 // ========================================================================
+// onNewGame
+// ========================================================================
+
+@Test
+def testOnNewGame(): Unit \ Assert =
+    let hud = HUDScene.buildHUD();
+    let root = SceneTree.node2D("Root", Vec2D.zero(), hud :: Nil);
+    let shown = HUDScene.showStartButton(root);
+    let updated = HUDScene.onNewGame(shown);
+    // StartButton should be hidden
+    match SceneTree.findChild(HUDScene.Child.StartButton, updated) {
+        case Some(node) => match SceneTree.nodeKind(node) {
+            case SceneTree.NodeKind.Button(bd) => Assert.assertFalse(bd#visible)
+            case _ => Assert.assertTrue(false)
+        }
+        case None => Assert.assertTrue(false)
+    };
+    // Message should be "Get Ready!" and visible
+    match SceneTree.findChild(HUDScene.Child.Message, updated) {
+        case Some(node) => match SceneTree.nodeKind(node) {
+            case SceneTree.NodeKind.Label(ld) =>
+                Assert.assertTrue(ld#visible);
+                Assert.assertEq(expected = "Get Ready!", ld#text)
+            case _ => Assert.assertTrue(false)
+        }
+        case None => Assert.assertTrue(false)
+    };
+    // Score should be "0"
+    match SceneTree.findChild(HUDScene.Child.ScoreLabel, updated) {
+        case Some(node) => match SceneTree.nodeKind(node) {
+            case SceneTree.NodeKind.Label(ld) => Assert.assertEq(expected = "0", ld#text)
+            case _ => Assert.assertTrue(false)
+        }
+        case None => Assert.assertTrue(false)
+    }
+
+// ========================================================================
 // MainScene includes HUD
 // ========================================================================
 

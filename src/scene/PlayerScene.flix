@@ -80,6 +80,13 @@ mod PlayerScene {
         scene
             |> SceneTree.updateChildAnimatedSprite(playerName(), asd -> {visible = false | asd})
 
+    pub def clampToScreen(screenSize: Vec2D.Vec2, scene: SceneTree.Node): SceneTree.Node =
+        match SceneTree.globalPosition(playerName(), scene) {
+            case None => scene
+            case Some(pos) =>
+                SceneTree.setNodePosition(playerName(), Vec2D.clamp(pos, Vec2D.zero(), screenSize), scene)
+        }
+
     pub def buildPlayer(startPos: Vec2D.Vec2): SceneTree.Node =
         let playerSprite = AnimatedSprite2D.init({
                 name = "Sprite", pos = Vec2D.zero(),

@@ -109,4 +109,27 @@ mod HUDScene {
             |> SceneTree.updateLabelIn(hudName(), childName(Child.TitleLine2), ld -> {visible = false | ld})
             |> hideMessage
 
+    // ========================================================================
+    // Event Handlers (delegated from MainScene)
+    // ========================================================================
+
+    pub def handleTimeout(timerName: String, gameOver: Bool, scene: SceneTree.Node): SceneTree.Node =
+        if (timerName == childName(Child.MessageTimer))
+            if (gameOver) showStartButton(scene) else scene
+        else
+            scene
+
+    pub def isStartButton(buttonName: String): Bool =
+        buttonName == childName(Child.StartButton)
+
+    pub def isStartButtonVisible(scene: SceneTree.Node): Bool =
+        SceneTree.isButtonVisible(childName(Child.StartButton), scene)
+
+    /// Consolidates HUD state changes for new game start
+    pub def onNewGame(scene: SceneTree.Node): SceneTree.Node =
+        scene
+            |> hideStartButton
+            |> showMessage("Get Ready!")
+            |> updateScore(0)
+
 }

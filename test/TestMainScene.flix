@@ -7,19 +7,55 @@
 @Test
 def testMainSceneHasTimers(): Unit \ Assert =
     let scene = MainScene.buildInitialScene();
-    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(MainScene.mobTimerName(), scene)));
-    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(MainScene.scoreTimerName(), scene)));
-    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(MainScene.startTimerName(), scene)))
+    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(SceneTree.childName(MainScene.Child.MobTimer), scene)));
+    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(SceneTree.childName(MainScene.Child.ScoreTimer), scene)));
+    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(SceneTree.childName(MainScene.Child.StartTimer), scene)))
 
 @Test
 def testMainSceneHasStartPosition(): Unit \ Assert =
     let scene = MainScene.buildInitialScene();
-    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(MainScene.startPositionName(), scene)))
+    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(SceneTree.childName(MainScene.Child.StartPosition), scene)))
 
 @Test
 def testMainSceneHasMobs(): Unit \ Assert =
     let scene = MainScene.buildInitialScene();
-    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(MainScene.mobsName(), scene)))
+    Assert.assertTrue(not Option.isEmpty(SceneTree.findNode(SceneTree.childName(MainScene.Child.Mobs), scene)))
+
+// ========================================================================
+// isReadyToStart
+// ========================================================================
+
+@Test
+def testIsReadyToStartInitial(): Unit \ Assert =
+    let scene = MainScene.buildInitialScene();
+    Assert.assertTrue(MainScene.isReadyToStart(scene))
+
+@Test
+def testIsReadyToStartAfterNewGame(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let active = silentAudio(() -> MainScene.newGame(state));
+    Assert.assertFalse(MainScene.isReadyToStart(active#scene))
+
+// ========================================================================
+// buildInitialScene — player hidden
+// ========================================================================
+
+@Test
+def testBuildInitialScenePlayerHidden(): Unit \ Assert =
+    let scene = MainScene.buildInitialScene();
+    match SceneTree.findNode(PlayerScene.playerName(), scene) {
+        case Some(node) =>
+            let children = SceneTree.nodeChildren(node);
+            let spriteVisible = List.findMap(child -> match SceneTree.nodeKind(child) {
+                case SceneTree.NodeKind.AnimatedSprite(asd) => Some(asd#visible)
+                case _ => None
+            }, children);
+            match spriteVisible {
+                case Some(v) => Assert.assertFalse(v)
+                case None => Assert.assertTrue(false)
+            }
+        case None => Assert.assertTrue(false)
+    }
 
 // ========================================================================
 // newGame
@@ -50,7 +86,7 @@ def testNewGamePlayerPosition(): Unit \ Assert =
 def testNewGameStartTimerRunning(): Unit \ Assert =
     let state = Game.initGame(0, 0);
     let active = silentAudio(() -> MainScene.newGame(state));
-    Assert.assertTrue(SceneTree.isTimerRunning(MainScene.startTimerName(), active#scene))
+    Assert.assertTrue(SceneTree.isTimerRunning(SceneTree.childName(MainScene.Child.StartTimer), active#scene))
 
 // ========================================================================
 // gameOverState
@@ -62,13 +98,13 @@ def testGameOverStopsTimers(): Unit \ Assert =
     let active = silentAudio(() -> MainScene.newGame(state));
     // Simulate: start mob and score timers, then trigger game over
     let running = {scene = active#scene
-        |> SceneTree.startTimer(MainScene.mobTimerName())
-        |> SceneTree.startTimer(MainScene.scoreTimerName())
+        |> SceneTree.startTimer(SceneTree.childName(MainScene.Child.MobTimer))
+        |> SceneTree.startTimer(SceneTree.childName(MainScene.Child.ScoreTimer))
     | active};
     let over = silentAudio(() -> MainScene.gameOverState(running));
     Assert.assertTrue(over#gameOver);
-    Assert.assertFalse(SceneTree.isTimerRunning(MainScene.mobTimerName(), over#scene));
-    Assert.assertFalse(SceneTree.isTimerRunning(MainScene.scoreTimerName(), over#scene))
+    Assert.assertFalse(SceneTree.isTimerRunning(SceneTree.childName(MainScene.Child.MobTimer), over#scene));
+    Assert.assertFalse(SceneTree.isTimerRunning(SceneTree.childName(MainScene.Child.ScoreTimer), over#scene))
 
 // ========================================================================
 // Rigid-Area overlap detection
@@ -94,3 +130,17 @@ def testRigidAreaOverlapNotDetectedWhenFar(): Unit \ Assert =
     let root = SceneTree.node2D(MainScene.rootName(), Vec2D.zero(), player :: mob :: Nil);
     let overlaps = SceneTree.detectRigidAreaOverlaps(root);
     Assert.assertEq(expected = 0, List.length(overlaps))
+
+// ========================================================================
+// applyInput
+// ========================================================================
+
+@Test
+def testApplyInputZero(): Unit \ Assert =
+    let state = Game.initGame(0, 0);
+    let active = silentAudio(() -> MainScene.newGame(state));
+    let before = SceneTree.globalPosition(PlayerScene.playerName(), active#scene) |> Option.getWithDefault(Vec2D.zero());
+    let after = MainScene.applyInput(Vec2D.zero(), active#scene);
+    let afterPos = SceneTree.globalPosition(PlayerScene.playerName(), after) |> Option.getWithDefault(Vec2D.zero());
+    Assert.assertEq(expected = before#x, afterPos#x);
+    Assert.assertEq(expected = before#y, afterPos#y)
