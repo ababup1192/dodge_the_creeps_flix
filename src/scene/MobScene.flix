@@ -17,12 +17,10 @@ mod MobScene {
     // ========================================================================
 
     def pickAnimation(): String \ Math.Random =
-        let n = Int64.truncateToInt32(Int64.modulo(Math.Random.randomInt64(), 3i64));
-        match n {
-            case 0 => "fly"
-            case 1 => "swim"
-            case _ => "walk"
-        }
+        let r = Float64.truncateToFloat32(Math.Random.randomFloat64());
+        if (r < 0.333333f32) "fly"
+        else if (r < 0.666667f32) "swim"
+        else "walk"
 
     // ========================================================================
     // Mob Node Building (Godot _ready() equivalent)

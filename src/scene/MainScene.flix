@@ -50,7 +50,7 @@ mod MainScene {
             |> PlayerScene.startPlayer(startPos())
             |> SceneTree.startTimer(startTimerName())
             |> HUDScene.hideStartButton
-            |> HUDScene.showMessage("Get Ready")
+            |> HUDScene.showMessage("Get Ready!")
             |> HUDScene.updateScore(0);
         {scene = scene0, score = 0, mobCounter = 0, gameOver = false}
 

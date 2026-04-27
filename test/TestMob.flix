@@ -1,12 +1,12 @@
 // Tests for MobScene — mob construction, animation, identification
 
-def buildMobWithFixedRandom(name: String, pos: Vec2D.Vec2, vel: Vec2D.Vec2, fixedInt: Int64): SceneTree.Node =
+def buildMobWithFixedRandom(name: String, pos: Vec2D.Vec2, vel: Vec2D.Vec2, fixedFloat: Float64): SceneTree.Node =
     let direction = Vec2D.angle(vel);
     run {
         MobScene.buildMob(name, pos, vel, direction)
     } with handler Math.Random {
-        def randomFloat64(k) = k(0.0)
-        def randomInt64(k) = k(fixedInt)
+        def randomFloat64(k) = k(fixedFloat)
+        def randomInt64(k) = k(0i64)
     }
 
 // ========================================================================
@@ -15,7 +15,7 @@ def buildMobWithFixedRandom(name: String, pos: Vec2D.Vec2, vel: Vec2D.Vec2, fixe
 
 @Test
 def testBuildMobStructure(): Unit \ Assert =
-    let mob = buildMobWithFixedRandom("Mob_0", {x = 100.0f32, y = 200.0f32}, {x = 50.0f32, y = 0.0f32}, 0i64);
+    let mob = buildMobWithFixedRandom("Mob_0", {x = 100.0f32, y = 200.0f32}, {x = 50.0f32, y = 0.0f32}, 0.0);
     // Root is RigidBody2D
     let isRigid = match SceneTree.nodeKind(mob) {
         case SceneTree.NodeKind.Rigid(_) => true
@@ -27,13 +27,13 @@ def testBuildMobStructure(): Unit \ Assert =
 
 @Test
 def testBuildMobGravityScaleZero(): Unit \ Assert =
-    let mob = buildMobWithFixedRandom("Mob_0", {x = 100.0f32, y = 200.0f32}, {x = 50.0f32, y = 0.0f32}, 0i64);
+    let mob = buildMobWithFixedRandom("Mob_0", {x = 100.0f32, y = 200.0f32}, {x = 50.0f32, y = 0.0f32}, 0.0);
     let gs = SceneTree.rigidBodyData(mob) |> Option.map(bd -> bd#gravityScale);
     Assert.assertEq(expected = Some(0.0f32), gs)
 
 @Test
 def testBuildMobVelocitySet(): Unit \ Assert =
-    let mob = buildMobWithFixedRandom("Mob_0", {x = 100.0f32, y = 200.0f32}, {x = 123.0f32, y = -45.0f32}, 0i64);
+    let mob = buildMobWithFixedRandom("Mob_0", {x = 100.0f32, y = 200.0f32}, {x = 123.0f32, y = -45.0f32}, 0.0);
     let vel = SceneTree.rigidBodyData(mob) |> Option.map(bd -> bd#velocity);
     let vx = vel |> Option.map(v -> v#x);
     let vy = vel |> Option.map(v -> v#y);
@@ -46,8 +46,8 @@ def testBuildMobVelocitySet(): Unit \ Assert =
 
 @Test
 def testPickAnimationFly(): Unit \ Assert =
-    // 0i64 mod 3 = 0 → "fly"
-    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 0i64);
+    // 0.0 < 0.333333 → "fly"
+    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 0.0);
     let anim = SceneTree.findNode("MobSprite", mob)
         |> Option.flatMap(n -> match SceneTree.nodeKind(n) {
             case SceneTree.NodeKind.AnimatedSprite(asd) => Some(asd#currentAnimation)
@@ -57,8 +57,8 @@ def testPickAnimationFly(): Unit \ Assert =
 
 @Test
 def testPickAnimationSwim(): Unit \ Assert =
-    // 1i64 mod 3 = 1 → "swim"
-    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 1i64);
+    // 0.5 >= 0.333333 and < 0.666667 → "swim"
+    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 0.5);
     let anim = SceneTree.findNode("MobSprite", mob)
         |> Option.flatMap(n -> match SceneTree.nodeKind(n) {
             case SceneTree.NodeKind.AnimatedSprite(asd) => Some(asd#currentAnimation)
@@ -68,8 +68,8 @@ def testPickAnimationSwim(): Unit \ Assert =
 
 @Test
 def testPickAnimationWalk(): Unit \ Assert =
-    // 2i64 mod 3 = 2 → "walk"
-    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 2i64);
+    // 0.8 >= 0.666667 → "walk"
+    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 0.8);
     let anim = SceneTree.findNode("MobSprite", mob)
         |> Option.flatMap(n -> match SceneTree.nodeKind(n) {
             case SceneTree.NodeKind.AnimatedSprite(asd) => Some(asd#currentAnimation)
@@ -83,7 +83,7 @@ def testPickAnimationWalk(): Unit \ Assert =
 
 @Test
 def testMobAnimationPlaying(): Unit \ Assert =
-    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 0i64);
+    let mob = buildMobWithFixedRandom("Mob_0", Vec2D.zero(), Vec2D.zero(), 0.0);
     let playing = SceneTree.findNode("MobSprite", mob)
         |> Option.flatMap(n -> match SceneTree.nodeKind(n) {
             case SceneTree.NodeKind.AnimatedSprite(asd) => Some(asd#playing)

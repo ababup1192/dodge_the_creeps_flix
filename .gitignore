@@ -1,3 +1,4 @@
+.DS_Store
 *.fpkg
 *.jar
 .GITHUB_TOKEN
